@@ -32,6 +32,8 @@ Rincian hasil dan gerbang produksi: [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)
 
 ## Iterasi berikutnya — belum selesai
 
+Redesign berdasarkan audit UI/UX mengikuti [UI_UX_REDESIGN_PLAN.md](UI_UX_REDESIGN_PLAN.md): UX-01–UX-12, dengan prioritas, dependensi, serta kriteria penerimaan untuk alur siswa, monitoring, dan koreksi guru. UX-03 dan redesign login guru sudah diverifikasi lokal; task lain tetap terbuka sesuai status pada plan.
+
 - [ ] T09 — Supabase development: migrasi skema, Auth guru/admin, RLS, dan pengujian batas sekolah/penugasan.
 - [ ] T10 — Data akademik dan roster peserta dengan akses individual yang diverifikasi server.
 - [ ] T11 — API ujian, snapshot server, kunci terpisah, timer server, dan submit atomik/idempoten.

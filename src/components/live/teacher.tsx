@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Logo } from "../shell";
+import { TeacherLogin } from "./teacher-login";
 import { Empty, Modal, Notice, PageHeading } from "../ui";
 import { Icon } from "../icon";
 import { downloadFile, liveApi, LiveApiError } from "@/lib/live-api";
@@ -83,7 +84,11 @@ export function TeacherRoom() {
       .catch((e) => {
         if (cancelled) return;
         if (!(e instanceof LiveApiError && e.status === 401))
-          setError(e.message);
+          setError(
+            e instanceof LiveApiError && e.code === "NETWORK_ERROR"
+              ? "Belum terhubung. Periksa koneksi internet Anda, lalu coba lagi."
+              : e.message,
+          );
         setReady(true);
       });
     return () => {
@@ -129,10 +134,20 @@ export function TeacherRoom() {
   }
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || !ready) return;
     const form = new FormData(event.currentTarget);
     await action(async () => {
-      await liveApi("/teacher/login", { password: form.get("password") });
-      await refresh();
+      try {
+        await liveApi("/teacher/login", { password: form.get("password") });
+        await refresh();
+      } catch (e) {
+        if (e instanceof LiveApiError && e.code === "NETWORK_ERROR") {
+          throw new Error(
+            "Belum terhubung. Periksa koneksi internet Anda, lalu coba lagi.",
+          );
+        }
+        throw e;
+      }
     });
   }
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -184,6 +199,17 @@ export function TeacherRoom() {
       );
     });
   }
+  if (!authorized) {
+    return (
+      <TeacherLogin
+        ready={ready}
+        busy={busy}
+        error={error}
+        onSubmit={login}
+        onClearError={() => setError("")}
+      />
+    );
+  }
   return (
     <div className="min-h-dvh">
       <a
@@ -228,318 +254,287 @@ export function TeacherRoom() {
         tabIndex={-1}
         className="mx-auto max-w-7xl px-4 py-7 sm:px-8 sm:py-10"
       >
-        {!ready ? (
-          <p role="status">Memeriksa sesi guru…</p>
-        ) : !authorized ? (
-          <section className="panel mx-auto max-w-md p-6 sm:p-8">
-            <h1 className="text-2xl font-bold">Masuk ruang guru</h1>
-            <p className="muted mt-3">
-              Akses pengelolaan sesi, daftar peserta, jawaban, dan koreksi.
-            </p>
-            <form onSubmit={login} className="mt-6 space-y-5">
-              <div>
-                <label htmlFor="teacher-password" className="label">
-                  Kata sandi guru
-                </label>
-                <input
-                  id="teacher-password"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  maxLength={200}
-                  className="field"
-                />
-              </div>
-              {error && <Notice>{error}</Notice>}
-              <button className="btn btn-primary w-full" disabled={busy}>
-                {busy ? "Memeriksa…" : "Masuk sebagai guru"}
+        <>
+          <PageHeading
+            title="Ruang guru"
+            description="Kelola sesi ujian dan periksa jawaban yang diterima server. Sesi baru tetap tertutup sampai Anda membukanya."
+            action={
+              <button
+                className="btn btn-primary"
+                disabled={busy || !exams.length}
+                onClick={() => setShowCreate(true)}
+              >
+                <Icon name="plus" />
+                Buat sesi ujian
               </button>
-            </form>
-          </section>
-        ) : (
-          <>
-            <PageHeading
-              title="Ruang guru"
-              description="Kelola sesi ujian dan periksa jawaban yang diterima server. Sesi baru tetap tertutup sampai Anda membukanya."
-              action={
-                <button
-                  className="btn btn-primary"
-                  disabled={busy || !exams.length}
-                  onClick={() => setShowCreate(true)}
-                >
-                  <Icon name="plus" />
-                  Buat sesi ujian
-                </button>
-              }
-            />
-            {error && <Notice>{error}</Notice>}
-            <section className="panel mb-7 p-5 sm:p-6">
-              <h2 className="text-lg font-semibold">Paket soal tersedia</h2>
-              {exams.length ? (
-                <ul className="mt-4 divide-y divide-line">
-                  {exams.map((e) => (
-                    <li
-                      key={e.id}
-                      className="flex flex-wrap items-center justify-between gap-4 py-3"
-                    >
-                      <div>
-                        <h3 className="font-semibold">{e.title}</h3>
-                        <p className="muted mt-1">
-                          {e.questionCount} soal · Kelas {e.classroom} · Durasi
-                          awal {e.duration} menit
-                        </p>
-                      </div>
-                      <button
-                        className="btn btn-secondary"
-                        disabled={busy}
-                        onClick={() =>
-                          action(async () =>
-                            setReview(await liveApi(`/teacher/exams/${e.id}`)),
-                          )
-                        }
-                      >
-                        Tinjau paket soal
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="muted mt-3">
-                  Belum ada paket soal yang diimpor ke server.
-                </p>
-              )}
-            </section>
-            {sessions.length ? (
-              <>
-                <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-                  <div className="w-full max-w-xl">
-                    <label className="label" htmlFor="select-live-session">
-                      Sesi ujian
-                    </label>
-                    <select
-                      className="field"
-                      id="select-live-session"
-                      value={selected}
-                      onChange={(e) => setSelected(e.target.value)}
-                    >
-                      {sessions.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.code} — {s.title}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <button
-                    className="btn btn-secondary"
-                    disabled={busy}
-                    onClick={() =>
-                      action(async () => {
-                        await refresh();
-                        if (selected) await loadRoster(selected);
-                      })
-                    }
+            }
+          />
+          {error && <Notice>{error}</Notice>}
+          <section className="panel mb-7 p-5 sm:p-6">
+            <h2 className="text-lg font-semibold">Paket soal tersedia</h2>
+            {exams.length ? (
+              <ul className="mt-4 divide-y divide-line">
+                {exams.map((e) => (
+                  <li
+                    key={e.id}
+                    className="flex flex-wrap items-center justify-between gap-4 py-3"
                   >
-                    Muat ulang status
-                  </button>
+                    <div>
+                      <h3 className="font-semibold">{e.title}</h3>
+                      <p className="muted mt-1">
+                        {e.questionCount} soal · Kelas {e.classroom} · Durasi
+                        awal {e.duration} menit
+                      </p>
+                    </div>
+                    <button
+                      className="btn btn-secondary"
+                      disabled={busy}
+                      onClick={() =>
+                        action(async () =>
+                          setReview(await liveApi(`/teacher/exams/${e.id}`)),
+                        )
+                      }
+                    >
+                      Tinjau paket soal
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted mt-3">
+                Belum ada paket soal yang diimpor ke server.
+              </p>
+            )}
+          </section>
+          {sessions.length ? (
+            <>
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+                <div className="w-full max-w-xl">
+                  <label className="label" htmlFor="select-live-session">
+                    Sesi ujian
+                  </label>
+                  <select
+                    className="field"
+                    id="select-live-session"
+                    value={selected}
+                    onChange={(e) => setSelected(e.target.value)}
+                  >
+                    {sessions.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.code} — {s.title}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                {selectedSession && (
-                  <section className="panel mb-6 p-5 sm:p-6">
-                    <div className="flex flex-wrap justify-between gap-4">
-                      <div>
-                        <h2 className="text-xl font-bold">
-                          Kode sesi:{" "}
-                          <span className="tracking-wider">
-                            {selectedSession.code}
-                          </span>
-                        </h2>
-                        <p className="muted mt-2">
-                          {selectedSession.duration_minutes} menit per peserta ·{" "}
-                          {selectedSession.status === "draft"
-                            ? "Belum dibuka"
-                            : selectedSession.status === "open"
-                              ? "Sedang dibuka"
-                              : "Ditutup"}{" "}
-                          · Hasil{" "}
-                          {selectedSession.published
-                            ? "sudah terbit"
-                            : "belum terbit"}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap gap-3">
-                        {selectedSession.status === "draft" && (
-                          <button
-                            className="btn btn-primary"
-                            disabled={busy}
-                            onClick={() =>
-                              setConfirm({
-                                title: "Buka sesi ujian?",
-                                description:
-                                  "Peserta dengan kode dan PIN yang sah akan dapat mulai mengerjakan. Timer dimulai saat setiap peserta menekan Mulai ujian.",
-                                action: () => changeStatus("open"),
-                              })
-                            }
-                          >
-                            Buka sesi
-                          </button>
-                        )}
-                        {selectedSession.status === "open" && (
-                          <button
-                            className="btn border border-danger bg-white text-danger hover:bg-paper"
-                            disabled={busy}
-                            onClick={() =>
-                              setConfirm({
-                                title: "Tutup sesi ujian?",
-                                description:
-                                  "Server akan menolak jawaban baru dan pengumpulan biasa. Jawaban yang sudah diterima tetap tersedia. Sesi tertutup tidak dibuka ulang.",
-                                action: () => changeStatus("closed"),
-                              })
-                            }
-                          >
-                            Tutup sesi
-                          </button>
-                        )}
+                <button
+                  className="btn btn-secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    action(async () => {
+                      await refresh();
+                      if (selected) await loadRoster(selected);
+                    })
+                  }
+                >
+                  Muat ulang status
+                </button>
+              </div>
+              {selectedSession && (
+                <section className="panel mb-6 p-5 sm:p-6">
+                  <div className="flex flex-wrap justify-between gap-4">
+                    <div>
+                      <h2 className="text-xl font-bold">
+                        Kode sesi:{" "}
+                        <span className="tracking-wider">
+                          {selectedSession.code}
+                        </span>
+                      </h2>
+                      <p className="muted mt-2">
+                        {selectedSession.duration_minutes} menit per peserta ·{" "}
+                        {selectedSession.status === "draft"
+                          ? "Belum dibuka"
+                          : selectedSession.status === "open"
+                            ? "Sedang dibuka"
+                            : "Ditutup"}{" "}
+                        · Hasil{" "}
+                        {selectedSession.published
+                          ? "sudah terbit"
+                          : "belum terbit"}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-3">
+                      {selectedSession.status === "draft" && (
                         <button
-                          className="btn btn-secondary"
+                          className="btn btn-primary"
                           disabled={busy}
-                          onClick={exportAnswers}
-                        >
-                          Unduh jawaban JSON
-                        </button>
-                        <button
-                          className="btn btn-secondary"
-                          disabled={busy || selectedSession.status !== "closed"}
                           onClick={() =>
                             setConfirm({
-                              title: selectedSession.published
-                                ? "Tarik publikasi hasil?"
-                                : "Terbitkan hasil?",
-                              description: selectedSession.published
-                                ? "Peserta sementara tidak dapat melihat nilai. Hasil dapat diperbaiki dan diterbitkan ulang."
-                                : "Semua percobaan harus selesai dan seluruh jawaban tertulis sudah dinilai. Nilai akan tersedia bagi peserta setelah diterbitkan.",
-                              action: async () => {
-                                await liveApi(
-                                  `/teacher/sessions/${selected}/${selectedSession.published ? "unpublish" : "publish"}`,
-                                  {},
-                                );
-                                await refresh();
-                              },
+                              title: "Buka sesi ujian?",
+                              description:
+                                "Peserta dengan kode dan PIN yang sah akan dapat mulai mengerjakan. Timer dimulai saat setiap peserta menekan Mulai ujian.",
+                              action: () => changeStatus("open"),
                             })
                           }
                         >
-                          {selectedSession.published
-                            ? "Tarik hasil"
-                            : "Terbitkan hasil"}
+                          Buka sesi
                         </button>
-                      </div>
-                    </div>
-                  </section>
-                )}
-                <section aria-labelledby="participant-list">
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                    <h2 id="participant-list" className="text-xl font-bold">
-                      Peserta dan pengumpulan
-                    </h2>
-                    <p className="text-xs text-muted">
-                      Status dimuat setiap 10 detik.
-                    </p>
-                  </div>
-                  {roster?.id !== selected ? (
-                    <p role="status">Memuat peserta…</p>
-                  ) : (
-                    <div className="space-y-3">
-                      {roster.rows.map((p) => (
-                        <article
-                          key={p.id}
-                          className="panel flex flex-wrap items-center justify-between gap-4 p-5"
+                      )}
+                      {selectedSession.status === "open" && (
+                        <button
+                          className="btn border border-danger bg-white text-danger hover:bg-paper"
+                          disabled={busy}
+                          onClick={() =>
+                            setConfirm({
+                              title: "Tutup sesi ujian?",
+                              description:
+                                "Server akan menolak jawaban baru dan pengumpulan biasa. Jawaban yang sudah diterima tetap tersedia. Sesi tertutup tidak dibuka ulang.",
+                              action: () => changeStatus("closed"),
+                            })
+                          }
                         >
-                          <div className="min-w-0">
-                            <h3 className="break-words font-semibold">
-                              {p.code} · {p.name}
-                            </h3>
-                            <p className="muted mt-2">
-                              {p.submitted_at
-                                ? "Terkumpul di server"
-                                : p.attemptId
-                                  ? "Sudah mulai"
-                                  : "Belum mulai"}
-                              {p.attemptId
-                                ? ` · ${p.answered} soal dijawab · Revisi ${p.revision}`
-                                : ""}
+                          Tutup sesi
+                        </button>
+                      )}
+                      <button
+                        className="btn btn-secondary"
+                        disabled={busy}
+                        onClick={exportAnswers}
+                      >
+                        Unduh jawaban JSON
+                      </button>
+                      <button
+                        className="btn btn-secondary"
+                        disabled={busy || selectedSession.status !== "closed"}
+                        onClick={() =>
+                          setConfirm({
+                            title: selectedSession.published
+                              ? "Tarik publikasi hasil?"
+                              : "Terbitkan hasil?",
+                            description: selectedSession.published
+                              ? "Peserta sementara tidak dapat melihat nilai. Hasil dapat diperbaiki dan diterbitkan ulang."
+                              : "Semua percobaan harus selesai dan seluruh jawaban tertulis sudah dinilai. Nilai akan tersedia bagi peserta setelah diterbitkan.",
+                            action: async () => {
+                              await liveApi(
+                                `/teacher/sessions/${selected}/${selectedSession.published ? "unpublish" : "publish"}`,
+                                {},
+                              );
+                              await refresh();
+                            },
+                          })
+                        }
+                      >
+                        {selectedSession.published
+                          ? "Tarik hasil"
+                          : "Terbitkan hasil"}
+                      </button>
+                    </div>
+                  </div>
+                </section>
+              )}
+              <section aria-labelledby="participant-list">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <h2 id="participant-list" className="text-xl font-bold">
+                    Peserta dan pengumpulan
+                  </h2>
+                  <p className="text-xs text-muted">
+                    Status dimuat setiap 10 detik.
+                  </p>
+                </div>
+                {roster?.id !== selected ? (
+                  <p role="status">Memuat peserta…</p>
+                ) : (
+                  <div className="space-y-3">
+                    {roster.rows.map((p) => (
+                      <article
+                        key={p.id}
+                        className="panel flex flex-wrap items-center justify-between gap-4 p-5"
+                      >
+                        <div className="min-w-0">
+                          <h3 className="break-words font-semibold">
+                            {p.code} · {p.name}
+                          </h3>
+                          <p className="muted mt-2">
+                            {p.submitted_at
+                              ? "Terkumpul di server"
+                              : p.attemptId
+                                ? "Sudah mulai"
+                                : "Belum mulai"}
+                            {p.attemptId
+                              ? ` · ${p.answered} soal dijawab · Revisi ${p.revision}`
+                              : ""}
+                          </p>
+                          {p.submitted_at && (
+                            <p className="mt-1 text-xs text-muted">
+                              Diterima{" "}
+                              {new Date(p.submitted_at).toLocaleString(
+                                "id-ID",
+                                { timeZone: "Asia/Jakarta" },
+                              )}{" "}
+                              WIB
                             </p>
-                            {p.submitted_at && (
-                              <p className="mt-1 text-xs text-muted">
-                                Diterima{" "}
-                                {new Date(p.submitted_at).toLocaleString(
-                                  "id-ID",
-                                  { timeZone: "Asia/Jakarta" },
-                                )}{" "}
-                                WIB
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex flex-wrap gap-2">
-                            {p.attemptId && (
-                              <button
-                                className="btn btn-secondary"
-                                disabled={busy}
-                                onClick={() => inspect(p.attemptId!)}
-                              >
-                                Periksa jawaban
-                                <span className="sr-only"> {p.name}</span>
-                              </button>
-                            )}
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {p.attemptId && (
                             <button
-                              className="btn text-forest hover:bg-paper"
+                              className="btn btn-secondary"
                               disabled={busy}
-                              onClick={() =>
-                                setConfirm({
-                                  title: `Ganti PIN peserta ${p.code}?`,
-                                  description:
-                                    "PIN lama dan sesi masuk lama akan dicabut. Jawaban yang sudah tersimpan tidak dihapus. Simpan PIN pengganti setelah dibuat.",
-                                  action: async () => {
-                                    const result = await liveApi<{
-                                      pin: string;
-                                    }>(
-                                      `/teacher/participants/${p.id}/reset-pin`,
-                                      {},
-                                    );
-                                    setCredentials({
-                                      id: selected,
-                                      code: selectedSession!.code,
-                                      credentials: [
-                                        {
-                                          id: p.id,
-                                          code: p.code,
-                                          name: p.name,
-                                          pin: result.pin,
-                                        },
-                                      ],
-                                    });
-                                  },
-                                })
-                              }
+                              onClick={() => inspect(p.attemptId!)}
                             >
-                              Ganti PIN
+                              Periksa jawaban
                               <span className="sr-only"> {p.name}</span>
                             </button>
-                          </div>
-                        </article>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              </>
-            ) : (
-              <Empty title="Belum ada sesi ujian">
-                <p>
-                  Buat sesi dengan peserta yang sah, simpan kartu akses, lalu
-                  buka sesi saat siap.
-                </p>
-              </Empty>
-            )}
-          </>
-        )}
+                          )}
+                          <button
+                            className="btn text-forest hover:bg-paper"
+                            disabled={busy}
+                            onClick={() =>
+                              setConfirm({
+                                title: `Ganti PIN peserta ${p.code}?`,
+                                description:
+                                  "PIN lama dan sesi masuk lama akan dicabut. Jawaban yang sudah tersimpan tidak dihapus. Simpan PIN pengganti setelah dibuat.",
+                                action: async () => {
+                                  const result = await liveApi<{
+                                    pin: string;
+                                  }>(
+                                    `/teacher/participants/${p.id}/reset-pin`,
+                                    {},
+                                  );
+                                  setCredentials({
+                                    id: selected,
+                                    code: selectedSession!.code,
+                                    credentials: [
+                                      {
+                                        id: p.id,
+                                        code: p.code,
+                                        name: p.name,
+                                        pin: result.pin,
+                                      },
+                                    ],
+                                  });
+                                },
+                              })
+                            }
+                          >
+                            Ganti PIN
+                            <span className="sr-only"> {p.name}</span>
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </>
+          ) : (
+            <Empty title="Belum ada sesi ujian">
+              <p>
+                Buat sesi dengan peserta yang sah, simpan kartu akses, lalu buka
+                sesi saat siap.
+              </p>
+            </Empty>
+          )}
+        </>
       </main>
       {showCreate && (
         <Modal

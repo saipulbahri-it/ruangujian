@@ -82,6 +82,30 @@
   .tag {
     @apply inline-flex items-center gap-1.5 rounded-md bg-paper px-2.5 py-1 text-xs font-semibold text-forest;
   }
+  .join-screen {
+    background: linear-gradient(
+      158deg,
+      #174538 0%,
+      #196d56 38%,
+      #42aa81 76%,
+      #a1dcb4 100%
+    );
+  }
+  .join-screen :focus-visible {
+    outline-color: #19362c;
+  }
+  .join-screen > header :focus-visible {
+    outline-color: white;
+  }
+  .join-card {
+    box-shadow: 0 12px 42px rgb(12 55 37 / 12%);
+  }
+  .join-field {
+    @apply min-h-12 w-full min-w-0 rounded-xl border border-[#788b7c] bg-white px-4 py-3 text-base text-[#19362c] placeholder:text-[#56665e] disabled:bg-[#f3f6ee] disabled:text-[#56665e];
+  }
+  .join-submit {
+    @apply bg-[#174538] text-white transition-colors hover:bg-[#29644c] active:bg-[#103a2d] disabled:cursor-not-allowed disabled:bg-[#e3ebe0] disabled:text-[#56665e] motion-reduce:transition-none;
+  }
 }
 
 dialog {

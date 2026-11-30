@@ -1,5 +1,7 @@
 # Checklist UI/UX Tailwind
 
+Rencana tindak lanjut audit terbaru berada di [task plan redesign UI/UX](UI_UX_REDESIGN_PLAN.md). Tanda selesai di bawah mencatat hasil iterasi sebelumnya dan perlu diuji ulang untuk setiap layar yang berubah.
+
 Pemeriksaan iterasi 1 pada 30 November 2026: Chrome desktop dan viewport mobile emulasi. Checklist ini mencakup alur demo lokal.
 
 - [x] Warna dan tipografi memakai theme Tailwind; spacing/radius memakai skala Tailwind dan komponen bersama.
@@ -38,3 +40,17 @@ Kontras dihitung dengan luminansi relatif WCAG: ink/paper 11,98:1; muted/white 6
 ## Batas verifikasi produksi
 
 Belum menyatakan kepatuhan WCAG menyeluruh. Pengujian perangkat fisik, pembaca layar, server, dan Supabase tetap membutuhkan pekerjaan lanjutan.
+
+## Redesign login peserta dan guru — 30 November 2026
+
+- [x] Kedua halaman memakai kerangka bersama: latar hijau, ilustrasi siswa, kartu putih, serta identitas Ibu Nadia Karlina, S.Pd., Gr., kelas IV-A SDN 53 Banda Aceh.
+- [x] Judul Ruang Ujian, nama guru, dan identitas kelas berada di atas ilustrasi pada desktop serta di atas kartu form pada mobile, tanpa pengulangan identitas di dalam kartu.
+- [x] Login guru diperiksa pada 320, 390, 768, dan 1440 px tanpa overflow horizontal; tombol masuk terlihat tanpa scroll pada viewport tinggi 844 px.
+- [x] Kata sandi dapat ditampilkan/disembunyikan; nilai tetap utuh, termasuk spasi. Form dan tombol dinonaktifkan selama pemeriksaan sesi/pengiriman.
+- [x] Error login mendapat fokus dan dibersihkan saat input berubah; gangguan koneksi menampilkan petunjuk untuk mencoba kembali.
+- [x] Skip link memindahkan fokus ke kartu login; dialog bantuan mendukung Tab, Escape, dan pengembalian fokus. Teks 200% tidak memotong kontrol header.
+- [x] Alur masuk dengan Enter, kegagalan kredensial, kegagalan jaringan, masuk berhasil, serta keluar guru lulus dengan API tiruan lokal.
+- [x] Pemeriksaan otomatis axe pada login guru tidak menemukan pelanggaran untuk aturan WCAG 2 A/AA dan 2.1 AA yang dijalankan; tidak ada error JavaScript halaman.
+- [x] Regresi login peserta, lint, typecheck, dan build lulus setelah komponen login dipakai bersama.
+
+Bukti lokal: `.local/teacher-login/results.json`, screenshot `.local/teacher-login/teacher-*.png`, serta `.local/login-green/results.json`. Pemeriksaan ini menggunakan respons API tiruan dan tidak menguji autentikasi server produksi atau perangkat fisik.
