@@ -1,16 +1,26 @@
-export const onRequest = async (context: {request:Request;env:{SUPABASE_API_URL:string}}):Promise<Response> => {
-  const base = context.env.SUPABASE_API_URL;
+export const onRequest = async (context: {
+  request: Request;
+  env: { SUPABASE_API_URL: string; SUPABASE_API_URL_DEMO?: string };
+}): Promise<Response> => {
+  const url = new URL(context.request.url);
+  const demo =
+    url.hostname === "demo.ruang-ujian-sd.pages.dev" ||
+    url.hostname.startsWith("demo.");
+  const base = demo
+    ? context.env.SUPABASE_API_URL_DEMO
+    : context.env.SUPABASE_API_URL;
   if (!base)
     return Response.json(
       {
         error: {
           code: "NOT_CONFIGURED",
-          message: "Layanan ujian belum terhubung. Hubungi guru.",
+          message: demo
+            ? "Layanan demo belum terhubung. Hubungi admin."
+            : "Layanan ujian belum terhubung. Hubungi guru.",
         },
       },
       { status: 503 },
     );
-  const url = new URL(context.request.url);
   const target = new URL(base.replace(/\/$/, "") + url.pathname + url.search);
   if (!["https:", "http:"].includes(target.protocol))
     return new Response("Invalid backend", { status: 503 });

@@ -4,12 +4,15 @@ import { userInfo } from "node:os";
 
 const profile = process.argv.includes("--production")
   ? "production"
-  : process.argv.includes("--qa")
-    ? "qa"
-    : "local";
+  : process.argv.includes("--demo")
+    ? "demo"
+    : process.argv.includes("--qa")
+      ? "qa"
+      : "local";
 const databaseName = {
   local: "ruang_ujian_local",
   qa: "ruang_ujian_qa",
+  demo: null,
   production: null,
 }[profile];
 const settings = {
@@ -24,6 +27,12 @@ const settings = {
     access: ".private/teacher-qa.txt",
     origin: "http://127.0.0.1:8788",
     label: "QA",
+  },
+  demo: {
+    vars: ".private/demo.vars",
+    access: ".private/teacher-demo.txt",
+    origin: "https://demo.ruang-ujian-sd.pages.dev",
+    label: "demo",
   },
   production: {
     vars: ".private/production.vars",

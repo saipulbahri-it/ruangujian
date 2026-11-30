@@ -19,6 +19,12 @@ const profiles = [
     label: "QA",
   },
   {
+    vars: ".private/demo.vars",
+    access: ".private/teacher-demo.txt",
+    label: "demo",
+    optional: true,
+  },
+  {
     vars: ".private/production.vars",
     access: ".private/teacher-production.txt",
     label: "produksi",
@@ -61,8 +67,16 @@ const hashPassword = async (value, pepper) => {
   return `pbkdf2:100000:${salt}:${Buffer.from(bits).toString("hex")}`;
 };
 
+const updated = [];
 for (const profile of profiles) {
-  const config = parse(await readFile(profile.vars, "utf8"));
+  let text;
+  try {
+    text = await readFile(profile.vars, "utf8");
+  } catch {
+    if (profile.optional) continue;
+    throw new Error(`Konfigurasi ${profile.label} tidak ditemukan.`);
+  }
+  const config = parse(text);
   if (!config.AUTH_SECRET || !config.APP_ORIGIN)
     throw new Error(`Konfigurasi ${profile.label} tidak lengkap.`);
   config.TEACHER_PASSWORD_HASH = await hashPassword(password, config.AUTH_SECRET);
@@ -73,6 +87,7 @@ for (const profile of profiles) {
     access.replace(/^Kata sandi:.*$/m, "Kata sandi: " + password),
     { mode: 0o600 },
   );
+  updated.push(profile.label);
 }
 
 try {
@@ -89,5 +104,5 @@ try {
 }
 
 console.log(
-  "Kata sandi guru diperbarui untuk lokal, QA, dan produksi. Jalankan prepare-server-config untuk SQL produksi.",
+  `Kata sandi guru diperbarui untuk: ${updated.join(", ")}. Jalankan prepare-server-config untuk SQL produksi/demo.`,
 );
