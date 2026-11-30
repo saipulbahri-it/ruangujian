@@ -27,17 +27,19 @@ Checksum SHA-256 sumber: `78f4f473a01927184a4fd0a69b9c84fa1667c9aa27f748735ba6c8
 - [x] Koneksi putus: jawaban lokal dipertahankan; konflik tidak menimpa data server otomatis.
 - [x] Jawaban terlambat ditolak; finalisasi setelah tenggat hanya memakai data yang telah diterima server.
 - [x] Skor PG server, koreksi manual, publikasi setelah lengkap, dan ekspor arsip JSON guru.
-- [x] Lint, typecheck, build static, 15 regresi demo serta 5 pengujian API/browser/PostgreSQL lokal.
+- [x] Lint, typecheck, build static, 15 regresi demo serta 7 pengujian API/browser/PostgreSQL lokal.
+- [x] Perbaikan review: database uji terisolasi, salinan lokal tetap berisi jawaban setelah submit, autosave tidak mematikan input, origin pengujian eksplisit.
+- [x] Pemisahan env `local`, `qa`, dan `production` beserta database dan kredensial guru masing-masing.
 - [x] Screenshot guru desktop, soal bergambar mobile, dan bukti pengumpulan ditinjau di `.local/qa-live/`.
 
-Pengujian lokal menggunakan PostgreSQL 14 pada port 55436, bukan proyek Supabase terkelola. Lima skenario live mencakup: API auth/akses silang/revisi/idempotensi/koreksi/publikasi; browser siswa offline/refresh/submit; CSRF/submit paralel/tenggat/revocation; UI guru; serta pemeriksaan skema/RLS.
+Profil `qa` memakai PostgreSQL 14 database `ruang_ujian_qa` pada port 55436, bukan proyek Supabase terkelola. Profil `local` memakai `ruang_ujian_local`; keduanya memiliki kredensial guru sendiri. `scripts/local-api.ts` memilih file `.private/local.vars` atau `.private/qa.vars` melalui `RUANG_UJIAN_ENV`, tidak membaca URL database produksi, dan menolak target selain kedua database uji. Tujuh skenario live mencakup: isolasi database; API auth/akses silang/revisi/idempotensi/koreksi/publikasi; browser siswa offline/refresh/submit/salinan lokal; autosave tanpa kehilangan fokus; CSRF/submit paralel/tenggat/revocation; UI guru; serta pemeriksaan skema/RLS.
 
 ## Deployment produksi dan preview
 
 - [x] Supabase project `hyegkcsezfiawhudctor`; migrasi menghasilkan 9 tabel di schema `ruang_ujian` dengan RLS aktif.
 - [x] Koneksi DB memakai transaction pooler `aws-1-ap-southeast-1.pooler.supabase.com:6543`; direct DB tidak terjangkau dari Mac.
 - [x] Edge Function `ruang-ujian-api` di-deploy dengan `--no-verify-jwt` karena proxy Pages tidak mengirim header Authorization.
-- [x] Rahasia disimpan di `.dev.vars` dan `.private/`, terabaikan Git; tidak ada kredensial terlacak di repo.
+- [x] Rahasia produksi disimpan di `.private/production.vars` dan secret Supabase Edge; file produksi tidak memuat URL database. File `local`/`qa` juga terabaikan Git dan tidak ada kredensial terlacak di repo.
 - [x] `app_config` produksi memakai origin `https://ruang-ujian-sd.pages.dev`.
 - [x] Cloudflare Pages project `ruang-ujian-sd` terhubung ke `saipulbahri-it/ruangujian`, production branch `main`, auto deploy aktif.
 - [x] Build command `npm run build`, output `out`, secret `SUPABASE_API_URL` diset untuk Production dan Preview.
@@ -52,6 +54,6 @@ Pengujian lokal menggunakan PostgreSQL 14 pada port 55436, bukan proyek Supabase
 
 Sesi dimulai sebagai draft. PIN hanya tampil saat dibuat atau diganti, dan disimpan sebagai hash dalam database. Penggantian PIN mencabut sesi login peserta, tetapi mempertahankan jawaban. Finalisasi guru setelah sesi ditutup tidak memasukkan jawaban lokal yang belum diterima server. Arsip JSON adalah fitur awal; Excel/PDF dan remedial belum diimplementasikan pada backend ini.
 
-Untuk uji lokal menyerupai Pages: `npm run dev:api`, lalu `npm run build` dan `npx wrangler pages dev out --ip 127.0.0.1 --port 3000 --binding SUPABASE_API_URL=http://127.0.0.1:8790`. Buka `http://localhost:3000`. Akses guru lokal berada pada `.private/teacher-local.txt`; produksi pada `.private/teacher-production.txt`. Keduanya tidak masuk Git dan tidak boleh dicetak ke log.
+Pengembangan lokal: `npm run dev:api` memakai `.private/local.vars`, database `ruang_ujian_local`, dan origin `http://127.0.0.1:3000`; jalankan `npm run dev` untuk frontend. Uji QA menyerupai Pages: `npm run dev:api:qa` memakai `.private/qa.vars`, database `ruang_ujian_qa`, dan origin `http://127.0.0.1:8788`, lalu `npm run build` dan `npm start -- --binding SUPABASE_API_URL=http://127.0.0.1:8790`. Akses guru lokal, QA, dan produksi berturut-turut ada di `.private/teacher-local.txt`, `.private/teacher-qa.txt`, dan `.private/teacher-production.txt`. Semua tidak masuk Git dan tidak boleh dicetak ke log.
 
 Token akses sementara Supabase dan Cloudflare dibuat 30 November 2026 dan kedaluwarsa 7 Desember 2026. Situs berjalan tidak bergantung pada token tersebut, tetapi deploy atau administrasi berikutnya memerlukan token baru.

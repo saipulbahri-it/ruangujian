@@ -1,11 +1,11 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { readFile, mkdir } from "node:fs/promises";
 import postgres from "postgres";
-import { userInfo } from "node:os";
+import { resolveTestDatabaseUrl } from "../../scripts/test-database";
 
 const origin = "http://127.0.0.1:8788";
 async function teacherLogin(request: APIRequestContext) {
-  const password = (await readFile(".private/teacher-local.txt", "utf8")).match(
+  const password = (await readFile(".private/teacher-qa.txt", "utf8")).match(
     /Kata sandi: (.+)/,
   )![1];
   const response = await request.post("/api/teacher/login", {
@@ -34,6 +34,24 @@ async function setup(request: APIRequestContext, count = 2) {
   const session = await r.json();
   return { exam, session };
 }
+test("isolasi database uji: target produksi ditolak", () => {
+  const previous = process.env.TEST_DATABASE_URL;
+  try {
+    process.env.TEST_DATABASE_URL =
+      "postgres://postgres.hyegkcsezfiawhudctor:contoh@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres";
+    expect(() => resolveTestDatabaseUrl()).toThrow(/produksi/i);
+    process.env.TEST_DATABASE_URL =
+      "postgres://postgres:contoh@db.contoh.supabase.co:5432/postgres";
+    expect(() => resolveTestDatabaseUrl()).toThrow(/Supabase produksi/i);
+    process.env.TEST_DATABASE_URL = "postgres://dev@127.0.0.1:55436/postgres";
+    expect(() => resolveTestDatabaseUrl()).toThrow(/ruang_ujian_qa/);
+    delete process.env.TEST_DATABASE_URL;
+    expect(new URL(resolveTestDatabaseUrl()).hostname).toBe("127.0.0.1");
+  } finally {
+    if (previous === undefined) delete process.env.TEST_DATABASE_URL;
+    else process.env.TEST_DATABASE_URL = previous;
+  }
+});
 test("API nyata: auth, batas peserta, snapshot, revisi, retry submit, koreksi dan publikasi", async ({
   request,
   playwright,
@@ -262,6 +280,24 @@ test("ujian siswa browser: 40 soal asli, gambar, offline, refresh dan bukti serv
   await expect(
     page.getByRole("heading", { name: "Jawaban diterima server", exact: true }),
   ).toBeVisible();
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((item) =>
+      item.startsWith("ruang-ujian:live:"),
+    );
+    if (!key) throw new Error("Salinan lokal tidak ditemukan");
+    const draft = JSON.parse(localStorage.getItem(key)!);
+    draft.answers["pancasila-31"] = "Jawaban lokal tambahan";
+    localStorage.setItem(key, JSON.stringify(draft));
+  });
+  await page.reload();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Unduh salinan lokal" }).click();
+  const download = await downloadPromise;
+  const saved = JSON.parse(await readFile((await download.path())!, "utf8"));
+  expect(saved.answers["pancasila-01"]).toBe("1");
+  expect(saved.answers["pancasila-04"]).toBe("1");
+  expect(saved.answers["pancasila-31"]).toBe("Jawaban lokal tambahan");
+  expect(saved.flagged).toContain("pancasila-04");
   await page.screenshot({
     path: ".local/qa-live/bukti-pengumpulan-mobile.png",
     fullPage: true,
@@ -271,6 +307,44 @@ test("ujian siswa browser: 40 soal asli, gambar, offline, refresh dan bukti serv
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBeTruthy();
+});
+
+test("autosave tidak mematikan textarea atau melepas fokus pengetikan", async ({
+  page,
+  request,
+}) => {
+  const { session } = await setup(request, 1);
+  await post(request, `/teacher/sessions/${session.id}/status`, {
+    status: "open",
+  });
+  await page.route("**/api/attempts/*/answers", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.getByLabel("Kode sesi", { exact: true }).fill(session.code);
+  await page.getByLabel("Nomor peserta", { exact: true }).fill("01");
+  await page
+    .getByLabel("PIN peserta", { exact: true })
+    .fill(session.credentials[0].pin);
+  await page.getByRole("button", { name: "Masuk ujian", exact: true }).click();
+  await page.getByRole("button", { name: "Mulai ujian", exact: true }).click();
+  await page.getByRole("button", { name: "Nomor soal", exact: true }).click();
+  await page.getByRole("button", { name: "Soal 31, kosong" }).click();
+  const answer = page.getByLabel("Jawabanmu");
+  await answer.click();
+  await answer.fill("Jawaban awal");
+  await expect(page.getByRole("status")).toContainText("Mengirim jawaban…", {
+    timeout: 5000,
+  });
+  await expect(answer).toBeEnabled();
+  await expect(answer).toBeFocused();
+  await page.keyboard.type(" — masih bisa diketik");
+  await expect(answer).toHaveValue("Jawaban awal — masih bisa diketik");
+  await expect(page.getByRole("status")).toContainText("Tersinkronisasi", {
+    timeout: 15000,
+  });
+  await expect(answer).toBeFocused();
 });
 
 test("CSRF, submit bersamaan, batas waktu dan pencabutan PIN", async ({
@@ -327,9 +401,7 @@ test("CSRF, submit bersamaan, batas waktu dan pencabutan PIN", async ({
   const timedAttempt = await (
     await post(student, "/attempts/start", {})
   ).json();
-  const sql = postgres(
-    `postgres://${encodeURIComponent(userInfo().username)}@127.0.0.1:55436/postgres`,
-  );
+  const sql = postgres(resolveTestDatabaseUrl());
   try {
     await sql`UPDATE ruang_ujian.attempts SET ends_at=1 WHERE id=${timedAttempt.id}`;
   } finally {
@@ -354,7 +426,7 @@ test("CSRF, submit bersamaan, batas waktu dan pencabutan PIN", async ({
 test("guru browser: login, tinjau kunci terlindung, buat sesi, akses dan monitoring", async ({
   page,
 }) => {
-  const password = (await readFile(".private/teacher-local.txt", "utf8")).match(
+  const password = (await readFile(".private/teacher-qa.txt", "utf8")).match(
     /Kata sandi: (.+)/,
   )![1];
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -404,9 +476,7 @@ test("guru browser: login, tinjau kunci terlindung, buat sesi, akses dan monitor
 });
 
 test("database privat: anon tidak dapat membaca tabel, semua RLS aktif", async () => {
-  const sql = postgres(
-    `postgres://${encodeURIComponent(userInfo().username)}@127.0.0.1:55436/postgres`,
-  );
+  const sql = postgres(resolveTestDatabaseUrl());
   try {
     const rows =
       await sql`SELECT relname,relrowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='ruang_ujian' AND c.relkind='r'`;

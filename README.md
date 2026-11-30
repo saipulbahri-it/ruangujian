@@ -12,27 +12,46 @@ Paket asli Pancasila IV-A 2026/2027 berisi 40 soal (30 PG, 5 isian, 5 uraian) da
 
 ## Pengembangan
 
-Gunakan Node.js 22+, npm, serta PostgreSQL untuk pengujian API lokal.
+Gunakan Node.js 22+, npm, serta PostgreSQL pada `127.0.0.1:55436`. Tiga profil lingkungan tidak saling memakai file atau database:
+
+| Profil                 | Frontend                                    | Backend lokal                             | Database                        | Origin                             |
+| ---------------------- | ------------------------------------------- | ----------------------------------------- | ------------------------------- | ---------------------------------- |
+| `local`                | `.env.local`                                | `.private/local.vars`                     | `ruang_ujian_local`             | `http://127.0.0.1:3000`            |
+| `qa` (testing/demo/QA) | `NEXT_PUBLIC_APP_MODE=demo` dari Playwright | `.private/qa.vars`                        | `ruang_ujian_qa`                | `http://127.0.0.1:8788`            |
+| `production`           | secret Cloudflare Pages                     | `.private/production.vars` → `app_config` | Supabase `hyegkcsezfiawhudctor` | `https://ruang-ujian-sd.pages.dev` |
+
+File `.dev.vars` hanya kompatibilitas lama untuk Wrangler dan tidak berisi URL database. `SUPABASE_DB_URL` produksi hanya ada sebagai secret Supabase Edge, bukan di file mana pun dalam repo.
+
+Siapkan lingkungan:
 
 ```sh
 npm ci
 npm run import:exam
-node scripts/setup-access.mjs
+npm run setup:access
+npm run setup:access:qa
 npm run dev:api
 ```
 
-Importer membutuhkan dua dokumen asli di `bank-soal/sd/`, yang sengaja tidak masuk Git. Data hasil impor dan akses guru disimpan di `.private/`, juga diabaikan Git. Database lokal pada Mac pengembangan memakai port 55436, skema `ruang_ujian`, dan diinisialisasi dengan `server/schema.sql` serta `.private/import/catalog.sql`.
+Importer membutuhkan dua dokumen asli di `bank-soal/sd/`, yang sengaja tidak masuk Git. Data hasil impor, kata sandi guru, dan file `.vars` disimpan di `.private/`, juga diabaikan Git. Kedua database lokal diinisialisasi dari `server/schema.sql` dan `.private/import/catalog.sql`. `assertSafeDatabaseUrl` menolak target produksi, host Supabase, dan database selain `ruang_ujian_local`/`ruang_ujian_qa`.
 
-Di terminal lain:
+Untuk pengembangan lokal dengan Pages di port 3000:
 
 ```sh
+npm run dev:api
+npm run dev
+```
+
+Untuk menyerupai Pages pada profil QA:
+
+```sh
+npm run dev:api:qa
 npm run build
 npm start -- --binding SUPABASE_API_URL=http://127.0.0.1:8790
 ```
 
-Buka `http://127.0.0.1:8788`. Akses guru lokal tersimpan di `.private/teacher-local.txt`. Jangan memakai kredensial lokal untuk produksi.
+Buka `http://127.0.0.1:8788`. Akses guru lokal ada di `.private/teacher-local.txt`, QA di `.private/teacher-qa.txt`, produksi di `.private/teacher-production.txt`. Jangan memakai kredensial satu profil untuk profil lain. Untuk origin selain default, set `LOCAL_APP_ORIGIN` saat menjalankan `dev:api`.
 
-`npm run dev` menjalankan frontend Next.js pada port 3000, tanpa proxy API. Untuk workspace demo iterasi pertama, gunakan `npm run dev:demo`; data demo hanya tersimpan dalam browser dan tidak dikirim ke server. Mode produksi tidak merilis halaman demo bank soal/pembuat draft/simulasi.
+`npm run dev:demo` memakai `NEXT_PUBLIC_APP_MODE=demo`; data demo hanya tersimpan di browser dan tidak mengirim ke server. Mode produksi tidak merilis halaman demo.
 
 ## Pemeriksaan
 
@@ -44,11 +63,11 @@ npm run test:live
 npm test
 ```
 
-`test:live` menjalankan lima skenario API/browser/PostgreSQL melalui port 8788 dan backend lokal 8790. `npm test` menjalankan 15 regresi demo pada port 3100. Playwright memakai Google Chrome lokal. Bukti gambar berada di `.local/qa-live/` dan `.local/qa/`; trace kegagalan berada di `test-results/`. Jangan menjalankan build dan dev/test Next.js secara bersamaan karena keduanya memakai `.next/`.
+`test:live` memakai profil `qa` dan menjalankan tujuh skenario API/browser/PostgreSQL melalui port 8788 dan backend lokal 8790 dengan database `ruang_ujian_qa`. `npm test` menjalankan 15 regresi demo pada port 3100 dengan profil `qa`. Playwright memakai Google Chrome lokal. Bukti gambar berada di `.local/qa-live/` dan `.local/qa/`; trace kegagalan berada di `test-results/`. Jangan menjalankan build dan dev/test Next.js secara bersamaan karena keduanya memakai `.next/`.
 
 ## Deployment dan batas saat ini
 
-Ikuti [checklist rilis](docs/RELEASE_CHECKLIST.md). Migrasi PostgreSQL berada di `supabase/migrations/`; backend membaca `SUPABASE_DB_URL` yang disediakan Supabase Edge. Config autentikasi aplikasi berada di skema privat `ruang_ujian.app_config`. Pages hanya memerlukan URL backend pada binding `SUPABASE_API_URL`; kredensial database tidak pernah masuk frontend.
+Ikuti [checklist rilis](docs/RELEASE_CHECKLIST.md). Migrasi PostgreSQL berada di `supabase/migrations/`; backend produksi membaca `SUPABASE_DB_URL` yang disediakan Supabase Edge. Config autentikasi aplikasi berada di skema privat `ruang_ujian.app_config`, disiapkan dari `.private/production.vars` yang tidak memuat URL database. Pages hanya memerlukan URL backend pada binding `SUPABASE_API_URL`; kredensial database tidak pernah masuk frontend.
 
 Tersedia koreksi PG server, koreksi tertulis manual, publikasi dan ekspor arsip JSON. Excel/PDF, remedial, isolasi multi-sekolah, Supabase Auth untuk akun guru individual, pemulihan backup teruji, dan uji kapasitas produksi masih merupakan pekerjaan berikutnya. Login guru awal memakai satu akun pengelola yang dilindungi password; akses siswa memakai roster dan PIN individual.
 

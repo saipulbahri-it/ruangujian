@@ -7,7 +7,7 @@ export default defineConfig({
   workers: 2,
   use: { baseURL: "http://127.0.0.1:3100", trace: "retain-on-failure" },
   webServer: {
-    env: { NEXT_PUBLIC_APP_MODE: "demo" },
+    env: { NEXT_PUBLIC_APP_MODE: "demo", RUANG_UJIAN_ENV: "qa" },
     command: "npm run dev -- --port 3100",
     url: "http://127.0.0.1:3100",
     reuseExistingServer: !process.env.CI,

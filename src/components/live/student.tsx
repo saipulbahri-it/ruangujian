@@ -226,7 +226,7 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
     let error = "";
     try {
       const raw = localStorage.getItem(storageKey(initial.id));
-      if (raw && !initial.receipt) {
+      if (raw) {
         const value = JSON.parse(raw);
         const ids = new Set(initial.questions.map((q) => q.id));
         if (
@@ -250,7 +250,9 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
         "Salinan lokal tidak dapat dibaca. Jawaban server tetap dimuat. Jangan tutup halaman jika penyimpanan tidak tersedia.";
     }
     const conflict =
-      !same(restored, initial) && restored.revision !== initial.revision
+      !initial.receipt &&
+      !same(restored, initial) &&
+      restored.revision !== initial.revision
         ? initial
         : null;
     if (!conflict) restored.revision = initial.revision;
@@ -321,7 +323,7 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
     [initial.id],
   );
   function edit(answers: Record<string, string>, flagged: string[]) {
-    if (remaining === 0 || server.receipt || busy || conflict) return;
+    if (remaining === 0 || server.receipt || confirm || conflict) return;
     persist({ ...latest.current, answers, flagged });
     setStatus("Tersimpan di perangkat · menunggu server");
   }
@@ -705,7 +707,7 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
         ))}
         {q.type === "Pilihan ganda" ? (
           <fieldset
-            disabled={busy || expired || !!conflict}
+            disabled={confirm || expired || !!conflict}
             className="mt-6 space-y-3"
           >
             <legend className="sr-only">Pilih jawaban soal {q.number}</legend>
@@ -738,7 +740,7 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
             <textarea
               id="live-written-answer"
               maxLength={5000}
-              disabled={busy || expired || !!conflict}
+              disabled={confirm || expired || !!conflict}
               className={`field ${q.type === "Uraian" ? "min-h-40" : "min-h-24"}`}
               value={draft.answers[q.id] ?? ""}
               onChange={(e) =>
@@ -755,7 +757,7 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
           <input
             type="checkbox"
             className="h-5 w-5 accent-forest"
-            disabled={busy || expired || !!conflict}
+            disabled={confirm || expired || !!conflict}
             checked={draft.flagged.includes(q.id)}
             onChange={() =>
               edit(

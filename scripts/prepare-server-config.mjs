@@ -12,9 +12,13 @@ const q = (value) => "'" + String(value).replaceAll("'", "''") + "'";
 if (
   !config.AUTH_SECRET ||
   !config.TEACHER_PASSWORD_HASH ||
-  config.APP_ORIGIN !== "https://ruang-ujian-sd.pages.dev"
+  config.APP_ORIGIN !== "https://ruang-ujian-sd.pages.dev" ||
+  config.DATABASE_URL ||
+  config.SUPABASE_DB_URL
 )
-  throw new Error("Konfigurasi produksi belum lengkap atau origin salah.");
+  throw new Error(
+    "Konfigurasi produksi belum lengkap, origin salah, atau mengandung URL database. URL database produksi hanya boleh menjadi secret Supabase Edge.",
+  );
 await mkdir(".private/import", { recursive: true });
 await writeFile(
   ".private/import/app-config.sql",

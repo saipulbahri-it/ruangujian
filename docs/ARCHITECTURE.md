@@ -8,7 +8,9 @@ Komponen interaktif berada di `src/components/`; halaman App Router di `src/app/
 
 ## Implementasi iterasi 2
 
-Frontend diekspor statis dari Next.js ke `out/` untuk Cloudflare Pages. Pages Functions meneruskan `/api/*` ke Supabase Edge Function melalui binding `SUPABASE_API_URL`. Backend mengakses PostgreSQL menggunakan `postgres` dan `SUPABASE_DB_URL`; migration berada di `supabase/migrations/`.
+Frontend diekspor statis dari Next.js ke `out/` untuk Cloudflare Pages. Pages Functions meneruskan `/api/*` ke Supabase Edge Function melalui binding `SUPABASE_API_URL`. Backend produksi mengakses PostgreSQL melalui `SUPABASE_DB_URL` milik Supabase Edge; migration berada di `supabase/migrations/`.
+
+Lingkungan terpisah: `local` memakai `.private/local.vars` dan database `ruang_ujian_local`, `qa` memakai `.private/qa.vars` dan `ruang_ujian_qa`, sedangkan `production` memakai `.private/production.vars` untuk menyiapkan `app_config` serta secret Cloudflare/Supabase. File produksi tidak menyimpan URL database; validator database menolak target produksi pada profil lokal/QA.
 
 Skema `ruang_ujian` tidak diekspos melalui Data API, RLS aktif, dan akses `anon`/`authenticated` dicabut. API melakukan otorisasi guru/pemilik percobaan, memakai cookie HttpOnly, dan memeriksa origin untuk mutasi. Transaksi dan row lock melindungi revisi/autosave/submit, sedangkan idempotency key mempertahankan bukti penerimaan yang sama pada retry.
 
@@ -16,14 +18,14 @@ Login guru awal adalah akun pengelola aplikasi dengan password hash, bukan Supab
 
 ## Komponen yang diusulkan
 
-| Komponen | Tanggung jawab |
-|---|---|
+| Komponen                        | Tanggung jawab                                                 |
+| ------------------------------- | -------------------------------------------------------------- |
 | Next.js dan TypeScript (`src/`) | Halaman siswa, guru, admin, serta API dan logika bisnis server |
-| PostgreSQL melalui Supabase | Data akademik, snapshot soal, percobaan, jawaban, dan hasil |
-| Supabase Auth | Autentikasi guru dan admin |
-| Supabase Storage | Media soal dan berkas dengan pembatasan akses |
-| Supabase Realtime | Pembaruan monitoring sesuai izin pengguna |
-| IndexedDB dan PWA | Penyimpanan jawaban lokal dan antrean sinkronisasi |
+| PostgreSQL melalui Supabase     | Data akademik, snapshot soal, percobaan, jawaban, dan hasil    |
+| Supabase Auth                   | Autentikasi guru dan admin                                     |
+| Supabase Storage                | Media soal dan berkas dengan pembatasan akses                  |
+| Supabase Realtime               | Pembaruan monitoring sesuai izin pengguna                      |
+| IndexedDB dan PWA               | Penyimpanan jawaban lokal dan antrean sinkronisasi             |
 
 `public/` menampung aset publik tanpa rahasia, kunci jawaban, atau data siswa. `supabase/` disiapkan untuk migrasi dan konfigurasi database. `tests/` disiapkan untuk pengujian unit, integrasi, dan alur pengguna.
 

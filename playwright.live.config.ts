@@ -1,10 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
+const origin = "http://127.0.0.1:8788";
 export default defineConfig({
   testDir: "./tests/live",
   fullyParallel: false,
   workers: 1,
   timeout: 60000,
-  use: { baseURL: "http://127.0.0.1:8788", trace: "retain-on-failure" },
+  use: { baseURL: origin, trace: "retain-on-failure" },
   projects: [
     {
       name: "chrome-live",
@@ -16,6 +17,7 @@ export default defineConfig({
       command: "npx tsx scripts/local-api.ts",
       url: "http://127.0.0.1:8790/api/health",
       reuseExistingServer: true,
+      env: { RUANG_UJIAN_ENV: "qa", LOCAL_APP_ORIGIN: origin },
     },
     {
       command:

@@ -1,12 +1,16 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
-import { userInfo } from "node:os";
 import postgres from "postgres";
 import { Database } from "../server/database.ts";
 import { handle } from "../server/api.ts";
+import { assertSafeDatabaseUrl } from "./test-database.ts";
 
+const profile = process.env.RUANG_UJIAN_ENV ?? "local";
+if (profile !== "local" && profile !== "qa")
+  throw new Error("RUANG_UJIAN_ENV harus local atau qa untuk API lokal.");
+const varsPath = profile === "qa" ? ".private/qa.vars" : ".private/local.vars";
 const config = Object.fromEntries(
-  (await readFile(".dev.vars", "utf8"))
+  (await readFile(varsPath, "utf8"))
     .trim()
     .split("\n")
     .map((line) => {
@@ -14,11 +18,9 @@ const config = Object.fromEntries(
       return [line.slice(0, at), line.slice(at + 1)];
     }),
 );
-const databaseUrl =
-  process.env.SUPABASE_DB_URL ??
-  config.SUPABASE_DB_URL ??
-  `postgres://${encodeURIComponent(userInfo().username)}@127.0.0.1:55436/postgres`;
-const connection = postgres(databaseUrl, {
+const connection = postgres(
+  assertSafeDatabaseUrl(config.DATABASE_URL, `${profile}.DATABASE_URL`),
+  {
     prepare: false,
     max: 5,
     connection: { search_path: "ruang_ujian" },
@@ -34,7 +36,7 @@ const connection = postgres(databaseUrl, {
 );
 const env = {
   DB: new Database(connection, connection),
-  APP_ORIGIN: process.env.LOCAL_APP_ORIGIN ?? "http://localhost:3000",
+  APP_ORIGIN: process.env.LOCAL_APP_ORIGIN ?? config.APP_ORIGIN,
   AUTH_SECRET: config.AUTH_SECRET,
   TEACHER_PASSWORD_HASH: config.TEACHER_PASSWORD_HASH,
 };
