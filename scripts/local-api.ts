@@ -40,12 +40,15 @@ const env = {
   AUTH_SECRET: config.AUTH_SECRET,
   TEACHER_PASSWORD_HASH: config.TEACHER_PASSWORD_HASH,
 };
+const port = Number(process.env.LOCAL_API_PORT ?? 8790);
+if (!Number.isInteger(port) || port < 1 || port > 65535)
+  throw new Error("LOCAL_API_PORT bukan port yang valid.");
 createServer(async (req, res) => {
   try {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const body = Buffer.concat(chunks);
-    const request = new Request(`http://127.0.0.1:8790${req.url}`, {
+    const request = new Request(`http://127.0.0.1:${port}${req.url}`, {
       method: req.method,
       headers: req.headers as Record<string, string>,
       body: body.length ? body : undefined,
@@ -57,6 +60,6 @@ createServer(async (req, res) => {
     res.writeHead(500);
     res.end("Local backend failed");
   }
-}).listen(8790, "127.0.0.1", () =>
-  console.log("API local PostgreSQL: http://127.0.0.1:8790"),
+}).listen(port, "127.0.0.1", () =>
+  console.log(`API ${profile} PostgreSQL: http://127.0.0.1:${port}`),
 );

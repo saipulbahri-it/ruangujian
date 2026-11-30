@@ -16,8 +16,8 @@ Gunakan Node.js 22+, npm, serta PostgreSQL pada `127.0.0.1:55436`. Tiga profil l
 
 | Profil                 | Frontend                                    | Backend lokal                             | Database                        | Origin                             |
 | ---------------------- | ------------------------------------------- | ----------------------------------------- | ------------------------------- | ---------------------------------- |
-| `local`                | `.env.local`                                | `.private/local.vars`                     | `ruang_ujian_local`             | `http://localhost:3000`            |
-| `qa` (testing/demo/QA) | `NEXT_PUBLIC_APP_MODE=demo` dari Playwright | `.private/qa.vars`                        | `ruang_ujian_qa`                | `http://127.0.0.1:8788`            |
+| `local`                | `.env.local`                                | `.private/local.vars` (`:8790`)           | `ruang_ujian_local`             | `http://localhost:3000`            |
+| `qa` (testing/demo/QA) | `NEXT_PUBLIC_APP_MODE=demo` dari Playwright | `.private/qa.vars` (`:8791`)              | `ruang_ujian_qa`                | `http://127.0.0.1:8788`            |
 | `production`           | secret Cloudflare Pages                     | `.private/production.vars` → `app_config` | Supabase `hyegkcsezfiawhudctor` | `https://ruang-ujian-sd.pages.dev` |
 
 File `.dev.vars` hanya kompatibilitas lama untuk Wrangler dan tidak berisi URL database. `SUPABASE_DB_URL` produksi hanya ada sebagai secret Supabase Edge, bukan di file mana pun dalam repo.
@@ -46,7 +46,7 @@ Untuk menyerupai Pages pada profil QA:
 ```sh
 npm run dev:api:qa
 npm run build
-npm start -- --binding SUPABASE_API_URL=http://127.0.0.1:8790
+npm start -- --binding SUPABASE_API_URL=http://127.0.0.1:8791
 ```
 
 Buka `http://127.0.0.1:8788`. Akses guru lokal ada di `.private/teacher-local.txt`, QA di `.private/teacher-qa.txt`, produksi di `.private/teacher-production.txt`. Jangan memakai kredensial satu profil untuk profil lain. Untuk origin selain default, set `LOCAL_APP_ORIGIN` saat menjalankan `dev:api`.
@@ -63,7 +63,7 @@ npm run test:live
 npm test
 ```
 
-`test:live` memakai profil `qa` dan menjalankan tujuh skenario API/browser/PostgreSQL melalui port 8788 dan backend lokal 8790 dengan database `ruang_ujian_qa`. `npm test` menjalankan 15 regresi demo pada port 3100 dengan profil `qa`. Playwright memakai Google Chrome lokal. Bukti gambar berada di `.local/qa-live/` dan `.local/qa/`; trace kegagalan berada di `test-results/`. Jangan menjalankan build dan dev/test Next.js secara bersamaan karena keduanya memakai `.next/`.
+`test:live` memakai profil `qa` dan menjalankan tujuh skenario API/browser/PostgreSQL melalui port 8788 dan backend lokal 8791 dengan database `ruang_ujian_qa`. Port 8790 hanya untuk profil `local`. `npm test` menjalankan 15 regresi demo pada port 3100 dengan profil `qa`. Playwright memakai Google Chrome lokal. Bukti gambar berada di `.local/qa-live/` dan `.local/qa/`; trace kegagalan berada di `test-results/`. Jangan menjalankan build dan dev/test Next.js secara bersamaan karena keduanya memakai `.next/`.
 
 ## Deployment dan batas saat ini
 

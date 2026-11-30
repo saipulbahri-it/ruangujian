@@ -15,13 +15,17 @@ export default defineConfig({
   webServer: [
     {
       command: "npx tsx scripts/local-api.ts",
-      url: "http://127.0.0.1:8790/api/health",
+      url: "http://127.0.0.1:8791/api/health",
       reuseExistingServer: true,
-      env: { RUANG_UJIAN_ENV: "qa", LOCAL_APP_ORIGIN: origin },
+      env: {
+        RUANG_UJIAN_ENV: "qa",
+        LOCAL_API_PORT: "8791",
+        LOCAL_APP_ORIGIN: origin,
+      },
     },
     {
       command:
-        "npx wrangler pages dev out --ip 127.0.0.1 --port 8788 --binding SUPABASE_API_URL=http://127.0.0.1:8790",
+        "npx wrangler pages dev out --ip 127.0.0.1 --port 8788 --binding SUPABASE_API_URL=http://127.0.0.1:8791",
       url: "http://127.0.0.1:8788",
       reuseExistingServer: true,
     },
