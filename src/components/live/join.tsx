@@ -1,5 +1,9 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -72,11 +76,11 @@ export function JoinExam() {
         </>
       }
     >
-      <section
+      <Card
         id="join-form"
         tabIndex={-1}
         aria-labelledby="join-title"
-        className="join-card mx-auto w-full max-w-[460px] rounded-3xl bg-white px-6 py-7 text-[#19362c] sm:px-9 sm:py-9 lg:my-4"
+        className="join-card gap-0 mx-auto w-full max-w-[460px] rounded-3xl bg-white px-6 py-7 text-[#19362c] sm:px-9 sm:py-9 lg:my-4"
       >
         <div className="text-center">
           <h2
@@ -104,13 +108,13 @@ export function JoinExam() {
           <fieldset disabled={busy} className="space-y-4">
             <legend className="sr-only">Akses peserta ujian</legend>
             <div>
-              <label
+              <Label
                 className="mb-2 block text-sm font-semibold"
                 htmlFor="session-code"
               >
                 Kode sesi
-              </label>
-              <input
+              </Label>
+              <Input
                 id="session-code"
                 name="session"
                 required
@@ -119,19 +123,19 @@ export function JoinExam() {
                 autoCorrect="off"
                 spellCheck={false}
                 autoComplete="off"
-                className="join-field uppercase"
+                className="min-h-12 rounded-xl border-control bg-white px-4 py-3 text-ink placeholder:text-muted disabled:bg-paper disabled:text-muted uppercase"
                 placeholder="Masukkan kode sesi"
                 aria-describedby={error ? "join-error" : undefined}
               />
             </div>
             <div>
-              <label
+              <Label
                 className="mb-2 block text-sm font-semibold"
                 htmlFor="participant-code"
               >
                 Nomor peserta
-              </label>
-              <input
+              </Label>
+              <Input
                 id="participant-code"
                 name="participant"
                 type="text"
@@ -139,20 +143,20 @@ export function JoinExam() {
                 maxLength={20}
                 autoComplete="username"
                 spellCheck={false}
-                className="join-field"
+                className="min-h-12 rounded-xl border-control bg-white px-4 py-3 text-ink placeholder:text-muted disabled:bg-paper disabled:text-muted"
                 placeholder="Nomor pada kartu akses"
                 aria-describedby={error ? "join-error" : undefined}
               />
             </div>
             <div>
-              <label
+              <Label
                 className="mb-2 block text-sm font-semibold"
                 htmlFor="participant-pin"
               >
                 PIN peserta
-              </label>
+              </Label>
               <div className="relative">
-                <input
+                <Input
                   id="participant-pin"
                   name="pin"
                   type={showPin ? "text" : "password"}
@@ -162,19 +166,22 @@ export function JoinExam() {
                   maxLength={6}
                   required
                   autoComplete="current-password"
-                  className="join-field pr-14"
+                  className="min-h-12 rounded-xl border-control bg-white px-4 py-3 text-ink placeholder:text-muted disabled:bg-paper disabled:text-muted pr-14"
                   placeholder="6 angka PIN"
                   aria-describedby={error ? "join-error" : undefined}
                 />
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
                   onClick={() => setShowPin(!showPin)}
-                  className="absolute inset-y-0 right-1 flex min-h-11 min-w-11 items-center justify-center rounded-lg text-[#56665e] hover:bg-[#f3f6ee] hover:text-[#19362c]"
+                  className="absolute inset-y-0 right-1 my-auto flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-paper hover:text-ink"
                   aria-label={showPin ? "Sembunyikan PIN" : "Tampilkan PIN"}
                   aria-pressed={showPin}
+                  aria-controls="participant-pin"
                 >
                   <PasswordVisibilityIcon visible={showPin} />
-                </button>
+                </Button>
               </div>
             </div>
           </fieldset>
@@ -189,13 +196,13 @@ export function JoinExam() {
               {error}
             </p>
           )}
-          <button
+          <Button
             type="submit"
             disabled={busy}
-            className="join-submit mt-6 flex min-h-12 w-full items-center justify-center rounded-full px-5 py-3 text-sm font-bold"
+            className="mt-6 flex min-h-12 w-full items-center justify-center rounded-full bg-forest px-5 py-3 text-sm font-bold text-white hover:bg-leaf active:bg-forest disabled:bg-line disabled:text-muted disabled:opacity-100"
           >
             {busy ? "Memeriksa akses…" : "Masuk ujian"}
-          </button>
+          </Button>
         </form>
         <p className="mt-4 text-center text-xs leading-relaxed text-[#56665e]">
           Belum punya kode atau PIN? Hubungi gurumu.
@@ -211,7 +218,7 @@ export function JoinExam() {
         >
           Masuk sebagai guru
         </Link>
-      </section>
+      </Card>
     </AuthShell>
   );
 }

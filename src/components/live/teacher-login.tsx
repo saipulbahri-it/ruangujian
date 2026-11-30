@@ -1,5 +1,9 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEventHandler } from "react";
 import { AuthShell, PasswordVisibilityIcon } from "./auth-shell";
@@ -41,11 +45,11 @@ export function TeacherLogin({
         </div>
       }
     >
-      <section
+      <Card
         id="join-form"
         tabIndex={-1}
         aria-labelledby="teacher-login-title"
-        className="join-card mx-auto w-full max-w-[460px] rounded-3xl bg-white px-6 py-7 text-[#19362c] sm:px-9 sm:py-9 lg:my-4"
+        className="join-card gap-0 mx-auto w-full max-w-[460px] rounded-3xl bg-white px-6 py-7 text-[#19362c] sm:px-9 sm:py-9 lg:my-4"
       >
         <div className="text-center">
           <h2
@@ -72,14 +76,35 @@ export function TeacherLogin({
         >
           <fieldset disabled={!ready || busy}>
             <legend className="sr-only">Akses pengelolaan ujian</legend>
-            <label
+            <div className="mb-4 space-y-2">
+              <Label htmlFor="teacher-username">
+                Username{" "}
+                <span className="font-normal text-muted">
+                  (akun individual)
+                </span>
+              </Label>
+              <Input
+                id="teacher-username"
+                name="username"
+                autoComplete="username"
+                autoCapitalize="none"
+                minLength={3}
+                maxLength={80}
+                placeholder="Username guru"
+                className="min-h-12 rounded-xl border-control bg-white px-4 text-ink"
+              />
+              <p className="text-xs leading-relaxed text-muted">
+                Untuk akun utama, cukup isi kata sandi.
+              </p>
+            </div>
+            <Label
               htmlFor="teacher-password"
               className="mb-2 block text-sm font-semibold"
             >
               Kata sandi guru
-            </label>
+            </Label>
             <div className="relative">
-              <input
+              <Input
                 id="teacher-password"
                 name="password"
                 type={showPassword ? "text" : "password"}
@@ -88,7 +113,7 @@ export function TeacherLogin({
                 spellCheck={false}
                 required
                 maxLength={200}
-                className="join-field pr-14"
+                className="min-h-12 rounded-xl border-control bg-white px-4 py-3 text-ink placeholder:text-muted disabled:bg-paper disabled:text-muted pr-14"
                 placeholder="Masukkan kata sandi guru"
                 aria-describedby={
                   error
@@ -96,8 +121,10 @@ export function TeacherLogin({
                     : "teacher-password-hint"
                 }
               />
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 className="absolute inset-y-0 right-1 my-auto flex h-11 w-11 items-center justify-center rounded-lg text-[#56665e] hover:bg-[#edf5e8] hover:text-[#19362c] disabled:opacity-50"
                 onClick={() => setShowPassword((visible) => !visible)}
                 aria-label={
@@ -109,7 +136,7 @@ export function TeacherLogin({
                 aria-controls="teacher-password"
               >
                 <PasswordVisibilityIcon visible={showPassword} />
-              </button>
+              </Button>
             </div>
             <p
               id="teacher-password-hint"
@@ -129,10 +156,10 @@ export function TeacherLogin({
               {error}
             </p>
           )}
-          <button
+          <Button
             type="submit"
             disabled={!ready || busy}
-            className="join-submit mt-6 flex min-h-12 w-full items-center justify-center rounded-full px-5 py-3 text-sm font-bold"
+            className="mt-6 flex min-h-12 w-full items-center justify-center rounded-full bg-forest px-5 py-3 text-sm font-bold text-white hover:bg-leaf active:bg-forest disabled:bg-line disabled:text-muted disabled:opacity-100"
           >
             {!ready ? (
               <span role="status">Memeriksa sesi guru…</span>
@@ -141,7 +168,7 @@ export function TeacherLogin({
             ) : (
               "Masuk sebagai guru"
             )}
-          </button>
+          </Button>
         </form>
         <div className="my-5 flex items-center gap-4" aria-hidden="true">
           <span className="h-px flex-1 bg-[#d8e1d9]" />
@@ -154,7 +181,7 @@ export function TeacherLogin({
         >
           Masuk sebagai peserta
         </Link>
-      </section>
+      </Card>
     </AuthShell>
   );
 }

@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
-import { Modal } from "../ui";
+import { AppDialog as Modal } from "./app-dialog";
+import { Button } from "@/components/ui/button";
 
 export function PasswordVisibilityIcon({ visible }: { visible: boolean }) {
   return (
@@ -46,17 +47,17 @@ export function AuthShell({
         <path
           d="M760 0c205 0 125 222 352 213 147-6 202-70 328-36V0Z"
           fill="white"
-          fillOpacity=".12"
+          fillOpacity=".06"
         />
         <path
           d="M0 793c234 158 404-27 585 22 225 60 131 185 381 185H0Z"
-          fill="#d3f0c4"
-          fillOpacity=".22"
+          fill="white"
+          fillOpacity=".04"
         />
         <path
           d="M920 1000c195-174 273-32 520-104v104Z"
-          fill="#d3f0c4"
-          fillOpacity=".12"
+          fill="white"
+          fillOpacity=".03"
         />
       </svg>
       <a
@@ -66,8 +67,9 @@ export function AuthShell({
         Langsung ke form masuk
       </a>
       <header className="mx-auto flex w-full max-w-7xl justify-end px-5 py-4 sm:px-8 lg:py-5">
-        <button
+        <Button
           type="button"
+          variant="secondary"
           onClick={() => setHelpOpen(true)}
           className="join-help inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-4 text-sm font-semibold text-[#19362c] hover:bg-[#edf5e8] active:bg-[#e0edda]"
         >
@@ -78,7 +80,7 @@ export function AuthShell({
             ?
           </span>
           Bantuan
-        </button>
+        </Button>
       </header>
       <main className="relative mx-auto grid w-full max-w-[1180px] flex-1 content-center items-center gap-6 px-4 pb-8 pt-1 sm:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-12 lg:pb-10 lg:pt-0">
         <section
@@ -109,19 +111,19 @@ export function AuthShell({
         </section>
         {children}
       </main>
-      <footer className="px-5 pb-5 text-center text-xs leading-relaxed text-[#19362c] lg:pb-6">
+      <footer className="px-5 pb-5 text-center text-xs leading-relaxed text-white lg:pb-6">
         Ruang Ujian · Belajar dengan semangat, kerjakan dengan jujur.
       </footer>
       {helpOpen && (
         <Modal title={helpTitle} onClose={() => setHelpOpen(false)}>
           {helpContent}
-          <button
+          <Button
             type="button"
-            className="btn btn-primary mt-6 w-full"
+            className="mt-6 w-full bg-forest text-white hover:bg-leaf"
             onClick={() => setHelpOpen(false)}
           >
             Kembali ke form masuk
-          </button>
+          </Button>
         </Modal>
       )}
     </div>

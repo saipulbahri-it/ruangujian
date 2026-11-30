@@ -1,4 +1,7 @@
+@import "@fontsource-variable/inter";
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "./shadcn.css";
 
 @theme {
   --color-forest: #174538;
@@ -11,11 +14,14 @@
   --color-control: #788b7c;
   --color-danger: #9a3025;
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    sans-serif;
+    "Inter Variable", ui-sans-serif, system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 @layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
   body {
     @apply bg-paper font-sans text-ink antialiased;
   }
@@ -83,13 +89,7 @@
     @apply inline-flex items-center gap-1.5 rounded-md bg-paper px-2.5 py-1 text-xs font-semibold text-forest;
   }
   .join-screen {
-    background: linear-gradient(
-      158deg,
-      #174538 0%,
-      #196d56 38%,
-      #42aa81 76%,
-      #a1dcb4 100%
-    );
+    background: linear-gradient(145deg, #174538 0%, #235b46 58%, #29644c 100%);
   }
   .join-screen :focus-visible {
     outline-color: #19362c;
@@ -99,12 +99,6 @@
   }
   .join-card {
     box-shadow: 0 12px 42px rgb(12 55 37 / 12%);
-  }
-  .join-field {
-    @apply min-h-12 w-full min-w-0 rounded-xl border border-[#788b7c] bg-white px-4 py-3 text-base text-[#19362c] placeholder:text-[#56665e] disabled:bg-[#f3f6ee] disabled:text-[#56665e];
-  }
-  .join-submit {
-    @apply bg-[#174538] text-white transition-colors hover:bg-[#29644c] active:bg-[#103a2d] disabled:cursor-not-allowed disabled:bg-[#e3ebe0] disabled:text-[#56665e] motion-reduce:transition-none;
   }
 }
 
@@ -130,4 +124,84 @@ progress::-webkit-progress-value {
 }
 progress::-moz-progress-bar {
   background: var(--color-leaf);
+}
+
+:root {
+  --background: #f3f6ee;
+  --foreground: #19362c;
+  --card: #ffffff;
+  --card-foreground: #19362c;
+  --popover: #ffffff;
+  --popover-foreground: #19362c;
+  --primary: #174538;
+  --primary-foreground: #ffffff;
+  --secondary: #edf2e7;
+  --secondary-foreground: #19362c;
+  --muted: #edf2e7;
+  --muted-foreground: #56665e;
+  --accent: #e4ecd9;
+  --accent-foreground: #174538;
+  --destructive: #9a3025;
+  --border: #d8e1d9;
+  --input: #d8e1d9;
+  --ring: #367d66;
+  --chart-1: oklch(0.872 0.007 219.6);
+  --chart-2: oklch(0.56 0.021 213.5);
+  --chart-3: oklch(0.45 0.017 213.2);
+  --chart-4: oklch(0.378 0.015 216);
+  --chart-5: oklch(0.275 0.011 216.9);
+  --radius: 0.625rem;
+  --sidebar: #f3f6ee;
+  --sidebar-foreground: #19362c;
+  --sidebar-primary: #174538;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e4ecd9;
+  --sidebar-accent-foreground: #174538;
+  --sidebar-border: #d8e1d9;
+  --sidebar-ring: #367d66;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-ui-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot] {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

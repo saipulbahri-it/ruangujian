@@ -9,6 +9,7 @@ import {
 import Image from "next/image";
 import { TeacherLogin } from "./teacher-login";
 import { Notice } from "../ui";
+import type { MasterStudent, TeacherProfile } from "@/lib/teacher-types";
 import { AppDialog as Modal } from "./app-dialog";
 import { TeacherWorkspace, type Participant } from "./teacher-workspace";
 import { GradePanel } from "./teacher-grading";
@@ -31,6 +32,13 @@ type Credentials = {
 };
 export function TeacherRoom() {
   const dialogReturn = useRef<HTMLElement | null>(null);
+  const masterRequest = useRef(0);
+  const masterExam = useRef<string | null>(null);
+  const [identity, setIdentity] = useState<TeacherProfile | null>(null);
+  const [useMaster, setUseMaster] = useState(false);
+  const [masterRoster, setMasterRoster] = useState<MasterStudent[] | null>(
+    null,
+  );
   const [ready, setReady] = useState(false),
     [authorized, setAuthorized] = useState(false),
     [error, setError] = useState("");
@@ -63,9 +71,12 @@ export function TeacherRoom() {
       liveApi<LiveSession[]>("/teacher/sessions"),
     ]);
     setExams(e);
-    setSessions(s);
+    const active = s.filter((s) => !s.archived);
+    setSessions(active);
     setAuthorized(true);
-    setSelected((current) => current || s[0]?.id || "");
+    setSelected((current) =>
+      active.some((s) => s.id === current) ? current : active[0]?.id || "",
+    );
     setReady(true);
   }, []);
   useEffect(() => {
@@ -77,9 +88,10 @@ export function TeacherRoom() {
       .then(([e, s]) => {
         if (cancelled) return;
         setExams(e);
-        setSessions(s);
+        const active = s.filter((s) => !s.archived);
+        setSessions(active);
         setAuthorized(true);
-        setSelected(s[0]?.id ?? "");
+        setSelected(active[0]?.id ?? "");
         setReady(true);
       })
       .catch((e) => {
@@ -98,6 +110,30 @@ export function TeacherRoom() {
   }, []);
   const [rosterUpdatedAt, setRosterUpdatedAt] = useState<number | null>(null);
   const [rosterError, setRosterError] = useState("");
+  useEffect(() => {
+    if (!authorized) return;
+    const controller = new AbortController();
+    liveApi<TeacherProfile>("/teacher/me", undefined, controller.signal)
+      .then((p) => {
+        if (!controller.signal.aborted) setIdentity(p);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [authorized]);
+  async function loadMaster(examId: string) {
+    const request = ++masterRequest.current;
+    masterExam.current = null;
+    setMasterRoster(null);
+    const exam = exams.find((e) => e.id === examId);
+    if (!exam) throw new Error("Pilih paket soal terlebih dahulu.");
+    const rows = await liveApi<MasterStudent[]>(
+      "/teacher/students?classroom=" + encodeURIComponent(exam.classroom),
+    );
+    if (masterRequest.current === request) {
+      masterExam.current = examId;
+      setMasterRoster(rows.filter((s) => s.active));
+    }
+  }
   const loadRoster = useCallback(async (id: string) => {
     const rows = await liveApi<Participant[]>(
       `/teacher/sessions/${id}/participants`,
@@ -154,7 +190,10 @@ export function TeacherRoom() {
     const form = new FormData(event.currentTarget);
     await action(async () => {
       try {
-        await liveApi("/teacher/login", { password: form.get("password") });
+        await liveApi("/teacher/login", {
+          username: String(form.get("username") ?? "").trim() || undefined,
+          password: form.get("password"),
+        });
         await refresh();
       } catch (e) {
         if (e instanceof LiveApiError && e.code === "NETWORK_ERROR") {
@@ -170,19 +209,34 @@ export function TeacherRoom() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     await action(async () => {
+      if (
+        useMaster &&
+        (masterExam.current !== form.get("exam") ||
+          !masterRoster?.length ||
+          masterRoster.length > 100)
+      )
+        throw new Error(
+          "Roster belum siap atau jumlah siswa di luar batas 1–100 peserta per sesi.",
+        );
       const lines = String(form.get("participants"))
         .split(/\r?\n/)
         .map((s) => s.trim())
         .filter(Boolean);
-      const participants = lines.map((line) => {
-        const at = line.indexOf("|");
-        if (at < 1)
-          throw new Error("Gunakan format nomor|nama pada setiap baris.");
-        return {
-          code: line.slice(0, at).trim(),
-          name: line.slice(at + 1).trim(),
-        };
-      });
+      const participants = useMaster
+        ? (masterRoster ?? []).map((s) => ({
+            code: s.code,
+            name: s.name,
+            studentId: s.id,
+          }))
+        : lines.map((line) => {
+            const at = line.indexOf("|");
+            if (at < 1)
+              throw new Error("Gunakan format nomor|nama pada setiap baris.");
+            return {
+              code: line.slice(0, at).trim(),
+              name: line.slice(at + 1).trim(),
+            };
+          });
       const result = await liveApi<Credentials>("/teacher/sessions", {
         examId: form.get("exam"),
         duration: Number(form.get("duration")),
@@ -243,6 +297,7 @@ export function TeacherRoom() {
   return (
     <>
       <TeacherWorkspace
+        teacherName={identity?.name}
         exams={exams}
         sessions={sessions}
         selected={selected}
@@ -254,6 +309,10 @@ export function TeacherRoom() {
         busy={busy}
         onCreate={() => {
           dialogReturn.current = document.activeElement as HTMLElement;
+          ++masterRequest.current;
+          masterExam.current = null;
+          setUseMaster(false);
+          setMasterRoster(null);
           setShowCreate(true);
         }}
         onRefresh={() =>
@@ -394,6 +453,9 @@ export function TeacherRoom() {
                 id="live-exam"
                 name="exam"
                 className="field rounded-full border-control bg-input/20"
+                onChange={(e) => {
+                  if (useMaster) void action(() => loadMaster(e.target.value));
+                }}
               >
                 {exams.map((e) => (
                   <option key={e.id} value={e.id}>
@@ -417,6 +479,31 @@ export function TeacherRoom() {
                 className="min-h-12"
               />
             </div>
+            <div className="space-y-3">
+              <Label>
+                <input
+                  type="checkbox"
+                  checked={useMaster}
+                  onChange={(e) => {
+                    setUseMaster(e.target.checked);
+                    if (e.target.checked) {
+                      const form = e.currentTarget.form!;
+                      void action(() =>
+                        loadMaster(String(new FormData(form).get("exam"))),
+                      );
+                    }
+                  }}
+                />{" "}
+                Gunakan roster master kelas paket ini
+              </Label>
+              {useMaster && (
+                <p className="text-sm text-muted">
+                  {masterRoster
+                    ? `${masterRoster.length} siswa aktif siap digunakan. Nama dan nomor disalin sebagai snapshot sesi.`
+                    : "Memuat roster…"}
+                </p>
+              )}
+            </div>
             <div>
               <Label className="label" htmlFor="live-participants">
                 Daftar peserta
@@ -430,7 +517,8 @@ export function TeacherRoom() {
                 name="participants"
                 aria-describedby="roster-help"
                 className="min-h-40"
-                required
+                required={!useMaster}
+                disabled={useMaster}
                 maxLength={15000}
                 placeholder={"01|Nama peserta pertama\n02|Nama peserta kedua"}
               />
@@ -479,7 +567,7 @@ export function TeacherRoom() {
                 [
                   "Ruang Ujian",
                   `Kode sesi: ${credentials.code}`,
-                  "Alamat: https://ruang-ujian-sd.pages.dev",
+                  `Alamat: ${window.location.origin}`,
                   ...credentials.credentials.map(
                     (p) =>
                       `\nNomor peserta: ${p.code}\nNama: ${p.name}\nPIN: ${p.pin}`,
@@ -535,6 +623,8 @@ export function TeacherRoom() {
           key={grading.id}
           data={grading}
           published={!!selectedSession?.published}
+          onReload={() => liveApi(`/teacher/attempts/${grading.id}`)}
+          onAcceptLatest={setGrading}
           onClose={() => setGrading(null)}
           onSave={async (manual) => {
             await liveApi(`/teacher/attempts/${grading.id}/grade`, {

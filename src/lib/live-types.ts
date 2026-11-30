@@ -16,6 +16,10 @@ export type LiveExam = {
   questionCount: number;
 };
 export type LiveSession = {
+  archived?: number;
+  kind?: string;
+  run_no?: number;
+  parent_id?: string | null;
   id: string;
   exam_id: string;
   code: string;
@@ -54,6 +58,9 @@ export type LiveAttempt = {
 };
 export type ManualScore = { score: number | null; note: string };
 export type TeacherAttempt = {
+  sessionId?: string;
+  published?: number;
+  title?: string;
   id: string;
   name: string;
   code: string;
