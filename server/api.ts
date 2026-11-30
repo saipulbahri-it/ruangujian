@@ -19,6 +19,22 @@ export interface Env {
   AUTH_SECRET: string;
   TEACHER_PASSWORD_HASH: string;
 }
+
+function allowedOrigin(origin: string | null, appOrigin: string) {
+  if (!origin) return false;
+  if (origin === appOrigin) return true;
+  try {
+    const canonical = new URL(appOrigin);
+    const candidate = new URL(origin);
+    return (
+      candidate.protocol === canonical.protocol &&
+      candidate.hostname.endsWith(`.${canonical.hostname}`)
+    );
+  } catch {
+    return false;
+  }
+}
+
 type Auth = { role: "teacher" | "student"; participant_id: string | null };
 type AttemptRow = {
   id: string;
@@ -323,7 +339,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       );
     const path = new URL(request.url).pathname.replace(/\/$/, "");
     const method = request.method;
-    if (method !== "GET" && request.headers.get("Origin") !== env.APP_ORIGIN)
+    if (method !== "GET" && !allowedOrigin(request.headers.get("Origin"), env.APP_ORIGIN))
       throw new ApiError(
         403,
         "INVALID_ORIGIN",
