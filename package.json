@@ -19,7 +19,11 @@
     "typecheck": "tsc --noEmit",
     "test": "playwright test",
     "test:live": "playwright test --config playwright.live.config.ts",
-    "test:teacher": "playwright test --config playwright.teacher.config.ts"
+    "test:teacher": "playwright test --config playwright.teacher.config.ts",
+    "test:modules": "playwright test --config playwright.modules.config.ts",
+    "migrate:qa": "tsx scripts/migrate-local.ts",
+    "migrate:local": "tsx scripts/migrate-local.ts --local",
+    "test:modules:browser": "playwright test --config playwright.modules-browser.config.ts"
   },
   "engines": {
     "node": ">=22"
@@ -27,10 +31,13 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@fontsource-variable/inter": "^5.3.0",
+    "@pdf-lib/fontkit": "1.1.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "exceljs": "4.4.0",
     "lucide-react": "^1.84.0",
     "next": "^16.4.6",
+    "pdf-lib": "1.17.1",
     "postgres": "3.4.8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
