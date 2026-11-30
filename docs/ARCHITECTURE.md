@@ -1,10 +1,10 @@
 # Arsitektur Ruang Ujian
 
-Status: rancangan target berdasarkan [PRD](PRD.md). Frontend Next.js/TypeScript/Tailwind sudah dipakai untuk iterasi lokal; Supabase, PWA, dan hosting belum diimplementasikan.
+Status per 1 Desember 2026: frontend static export Next.js, API TypeScript, PostgreSQL privat dan hosting Cloudflare Pages sudah diimplementasikan. Riwayat migrasi/deployment produksi dan demo tercatat di [checklist rilis](RELEASE_CHECKLIST.md); layanan tidak diperiksa ulang dalam pembaruan dokumen ini. PWA masih direncanakan dalam [rencana auth dan PWA](AUTH_PWA_PLAN.md). Bagian usulan tetap dibedakan dari implementasi saat ini.
 
-## Implementasi iterasi 1
+## Riwayat iterasi 1 — workspace demo
 
-Komponen interaktif berada di `src/components/`; halaman App Router di `src/app/`. `src/lib/model.ts` memvalidasi struktur data dengan Zod, sedangkan `src/lib/workspace.ts` menyimpan workspace demo dalam localStorage dan mendengarkan perubahan lintas tab. Data awal buatan untuk demo, tanpa data siswa atau kunci jawaban. Snapshot soal berada pada draft dan percobaan lokal. Penyimpanan lokal ini bukan mekanisme transaksi server atau antrean offline produksi. Konfigurasi Supabase belum dibaca oleh aplikasi.
+Komponen interaktif berada di `src/components/`; halaman App Router di `src/app/`. `src/lib/model.ts` memvalidasi struktur data dengan Zod, sedangkan `src/lib/workspace.ts` menyimpan workspace demo dalam localStorage dan mendengarkan perubahan lintas tab. Data awal buatan untuk demo, tanpa data siswa atau kunci jawaban. Snapshot soal berada pada draft dan percobaan lokal. Penyimpanan lokal ini bukan mekanisme transaksi server atau antrean offline produksi. Workspace lama tetap dipakai oleh mode `NEXT_PUBLIC_APP_MODE=demo` dan pengujian; alur live memakai API berikut.
 
 ## Implementasi iterasi 2
 
@@ -14,13 +14,13 @@ Lingkungan terpisah: `local` memakai `.private/local.vars` dan database `ruang_u
 
 Skema `ruang_ujian` tidak diekspos melalui Data API, RLS aktif, dan akses `anon`/`authenticated` dicabut. API melakukan otorisasi guru/pemilik percobaan, memakai cookie HttpOnly, dan memeriksa origin untuk mutasi. Transaksi dan row lock melindungi revisi/autosave/submit, sedangkan idempotency key mempertahankan bukti penerimaan yang sama pada retry.
 
-Login guru awal adalah akun pengelola aplikasi dengan password hash, bukan Supabase Auth. Target multi-sekolah dan penugasan guru belum diimplementasikan. Jawaban di browser disimpan sementara dalam localStorage, bukan IndexedDB. Berkas sumber soal/kunci dan hasil impor berada di folder yang diabaikan Git. Status live deployment dan verifikasi lokal tercatat pada [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+Login guru memakai akun individual beserta penugasan kelas/mapel dan akun bootstrap pengelola yang tetap kompatibel. Autentikasi memakai cookie sesi aplikasi dengan hash token di database; Supabase Auth dan multi-sekolah belum diimplementasikan. Modul guru menyediakan master siswa/kelas, bank soal berversi, arsip/duplikasi/remedial, koreksi, Excel/PDF dan audit. Jawaban di browser disimpan sementara dalam localStorage, bukan IndexedDB. Berkas sumber soal/kunci dan hasil impor berada di folder yang diabaikan Git.
 
 ## Komponen yang diusulkan
 
 | Komponen                        | Tanggung jawab                                                 |
 | ------------------------------- | -------------------------------------------------------------- |
-| Next.js dan TypeScript (`src/`) | Halaman siswa, guru, admin, serta API dan logika bisnis server |
+| Next.js (`src/`) dan TypeScript (`server/`) | Halaman siswa/guru dan API serta logika bisnis yang diimplementasikan terpisah dari frontend |
 | PostgreSQL melalui Supabase     | Data akademik, snapshot soal, percobaan, jawaban, dan hasil    |
 | Supabase Auth                   | Autentikasi guru dan admin                                     |
 | Supabase Storage                | Media soal dan berkas dengan pembatasan akses                  |
@@ -41,11 +41,11 @@ Login guru awal adalah akun pengelola aplikasi dengan password hash, bukan Supab
 ## Batas kepercayaan
 
 - Server menjadi sumber kebenaran untuk waktu, status sesi, kunci, skor, dan publikasi.
-- Otorisasi membatasi sekolah serta penugasan kelas/mapel guru; RLS menjadi lapisan pembatas akses database.
-- Akses siswa tidak bergantung pada nama/nomor absen saja. Mekanisme sesi peserta harus dirancang sebelum endpoint siswa dibuat.
+- Implementasi satu sekolah membatasi guru melalui penugasan kelas/mapel di server. RLS dan pencabutan hak akses mencegah pembacaan langsung oleh anon/authenticated; isolasi multisekolah masih target pengembangan.
+- Akses siswa memakai kode sesi, nomor peserta dan PIN individual, lalu cookie sesi. Backend memverifikasi status sesi, jadwal awal dan kepemilikan percobaan.
 - Kredensial server tidak boleh masuk bundle browser. Log tidak memuat PIN, token, atau jawaban siswa.
 - Autosave memakai revisi; submit memakai idempotensi dan constraint database agar retry tidak menggandakan hasil.
 
 ## Keputusan terbuka
 
-Tetapkan mekanisme sesi siswa, kebijakan keterlambatan saat offline, retensi data lokal/server, lokasi penyimpanan, kapasitas layanan, serta prosedur backup dan pemulihan. Development, staging, dan production harus memakai konfigurasi terpisah.
+Sesi siswa dan penolakan jawaban lewat tenggat sudah diimplementasikan; finalisasi hanya memakai jawaban yang diterima server. Retensi data, pemulihan penuh saat offline, kapasitas dan uji restore masih perlu diselesaikan. Profil lokal/QA memakai database terpisah; demo terkelola juga terpisah dari produksi. Menurut checklist operasi, staging/dev terkelola masih berbagi database produksi sehingga tidak boleh menjadi sasaran tes mutasi otomatis. Pemisahan database staging tetap pekerjaan lanjutan.

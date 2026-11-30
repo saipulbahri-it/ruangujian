@@ -17,7 +17,7 @@ supabase/.temp/
 supabase/.branches/
 .dev.vars
 .dev.vars.*
-bank-soal/
+/bank-soal/
 docs/AKSES.md
 *.xlsx
 *.xls

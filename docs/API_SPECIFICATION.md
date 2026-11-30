@@ -1,6 +1,6 @@
 # Spesifikasi API Ruang Ujian
 
-Status: daftar kebutuhan target berdasarkan [PRD](PRD.md). Endpoint operasional diimplementasikan pada `server/api.ts` untuk Supabase Edge. Backend dasar dan modul guru sudah dideploy; perubahan kode berikutnya tetap memerlukan deployment Edge terpisah dari Pages. Rincian API aktif di bawah berbeda dari daftar kebutuhan target.
+Status per 1 Desember 2026: API operasional diimplementasikan pada `server/api.ts` dan `server/teacher-modules.ts` untuk Supabase Edge, dengan pengujian lokal/QA. Riwayat deployment backend dasar dan modul guru tersedia di [checklist rilis](RELEASE_CHECKLIST.md); ketersediaan endpoint produksi tidak diperiksa ulang dalam pembaruan dokumen ini. Perubahan backend tetap memerlukan deployment Edge terpisah dari Pages. Daftar kebutuhan target [PRD](PRD.md) dipisahkan dari kontrak yang diimplementasikan.
 
 ## API operasional awal
 
@@ -53,9 +53,9 @@ Mutasi memerlukan JSON dan header Origin domain aplikasi yang sesuai. Login dive
 
 Gunakan respons JSON dengan `error.code`, `error.message`, dan ID permintaan untuk penelusuran tanpa data sensitif. Rencanakan HTTP 400 untuk payload tidak valid, 401 untuk sesi autentikasi tidak valid, 403 untuk akses ditolak, 404 untuk objek tidak tersedia, 409 untuk konflik revisi/status/idempotensi, dan 429 untuk pembatasan percobaan akses.
 
-## Sebelum implementasi
+## Penyempurnaan kontrak target
 
-Tentukan kontrak request/response tiap endpoint, sesi autentikasi siswa, proteksi CSRF bila memakai cookie, pagination/filter, batas ukuran payload, rate limit, dan kode kesalahan bisnis. Tambahkan kontrak baca hasil siswa serta CRUD akademik/bank soal yang masih belum dirinci dalam daftar awal PRD. Verifikasi kontrak melalui pengujian otorisasi, konflik, dan retry.
+Endpoint operasional sudah memiliki sesi cookie, pemeriksaan Origin untuk mutasi, validasi payload, pembatasan login dan kode kesalahan. Lengkapi contoh request/response, pagination/filter serta pemetaan endpoint target PRD ke kontrak aktual. CRUD master/bank soal dan laporan yang sudah tersedia dirinci di bagian modul guru berikut. Verifikasi perubahan kontrak melalui pengujian otorisasi, konflik dan retry.
 
 ## Modul guru tambahan — 30 November 2026
 

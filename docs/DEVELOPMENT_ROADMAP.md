@@ -29,6 +29,10 @@ Tetapkan kontrak data dan otorisasi sebelum API bisnis. Selesaikan snapshot, per
 
 P1 mencakup impor soal, QR, Google Sign-In guru, 2FA admin, dan analisis butir. P2 mencakup multi-sekolah, portal orang tua, integrasi e-Rapor, serta bantuan AI yang tetap memerlukan keputusan guru.
 
-## Kondisi awal repositori
+## Status implementasi — 1 Desember 2026
 
-Fondasi frontend dan backend ujian nyata tersedia: static export Next.js/Tailwind, proxy Cloudflare Pages, API Supabase Edge, skema privat PostgreSQL, 40 soal asli, PIN peserta, autosave, submit idempoten, koreksi dan publikasi. Verifikasi selesai pada PostgreSQL lokal; penerapan migration, deployment Edge/Pages, advisor Supabase dan penerimaan produksi belum selesai. [Checklist rilis](RELEASE_CHECKLIST.md) mencatat gerbang yang masih terbuka. Excel/PDF, remedial dan multi-sekolah tetap pekerjaan berikutnya.
+Frontend dan backend ujian tersedia: static export Next.js/Tailwind, proxy Cloudflare Pages, API Supabase Edge, skema privat PostgreSQL, PIN peserta, autosave, submit idempoten, koreksi dan publikasi. Modul guru sudah mencakup akun/penugasan, master siswa/kelas, bank soal berversi, Excel/PDF dan remedial; bukti lokal/QA historis ada di [catatan modul](TEACHER_MODULE_PLAN.md).
+
+[Checklist rilis](RELEASE_CHECKLIST.md) mencatat migrasi, reseed dan deployment produksi/demo berikutnya. Catatan ini belum diverifikasi ulang terhadap layanan saat pembaruan dokumen. Penerimaan pilot, uji kapasitas, perangkat fisik dan restore backup tetap terbuka. Estimasi awal di atas adalah riwayat rencana, bukan jadwal pekerjaan yang tersisa.
+
+Prioritas lanjutan: [perbaikan auth, skeleton shadcn/ui dan PWA](AUTH_PWA_PLAN.md), menjaga kesesuaian sumber deployment dengan Git, serta gerbang penerimaan rilis. Multi-sekolah, Supabase Auth dan fitur ekspansi tetap belum diimplementasikan.

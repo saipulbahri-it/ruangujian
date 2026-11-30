@@ -13,9 +13,9 @@ Utamakan keterbacaan siswa SD dan efisiensi kerja guru. Tema awal terang, dengan
 | Accent | `#DBF18F` |
 | Background | `#F3F6EE` |
 | Text | `#19362C` |
-| Font | Plus Jakarta Sans, Inter, atau system UI; pilihan final belum ditetapkan |
+| Font | Inter Variable dari paket lokal, dengan fallback system UI |
 
-Verifikasi kontras pada pasangan warna yang benar-benar dipakai, termasuk teks tombol, focus, dan status nonaktif.
+Pilihan font mengikuti implementasi `src/app/globals.css`. Konfigurasi komponen dan token aktual dirinci dalam [catatan shadcn/ui](SHADCN_UI.md). Verifikasi kontras pada pasangan warna yang benar-benar dipakai, termasuk teks tombol, focus, dan status nonaktif.
 
 ## Layar siswa
 

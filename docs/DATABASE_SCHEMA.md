@@ -8,7 +8,7 @@
 - `ruang_ujian.operational_reseed_receipts` dibuat hanya saat operasi reseed dan menyimpan identitas backup yang sudah dipakai. Tabel ini menggunakan RLS dan tidak tersedia bagi `PUBLIC`, `anon`, atau `authenticated`.
 - Backup format lama yang hanya memiliki checksum berkas tidak lagi cukup untuk reseed; operator wajib mengambil snapshot baru. Backup bukan bukti bahwa restore telah diuji.
 
-Status: model konseptual target berdasarkan [PRD](PRD.md). Implementasi awal single-school berada di `supabase/migrations/20261130105201_live_exam_postgresql.sql` dan `server/schema.sql`: skema privat `ruang_ujian`, RLS aktif, tanpa akses anon/authenticated. Implementasi ini mencakup paket soal, media, sesi, roster, sesi autentikasi aplikasi, percobaan/jawaban, koreksi, hasil dan audit; cakupan target akademik/multi-sekolah di bawah belum lengkap. PostgreSQL lokal sudah diuji; proyek Supabase tujuan belum dimigrasi.
+Status per 1 Desember 2026: skema satu sekolah diimplementasikan melalui seluruh rantai `supabase/migrations/`, dengan skema privat `ruang_ujian`, RLS aktif dan tanpa akses anon/authenticated. Cakupannya meliputi paket soal, media, sesi/jadwal, master siswa/kelas, akun/penugasan guru, percobaan/jawaban, koreksi, hasil dan audit. Riwayat penerapan produksi/demo tercatat di [checklist rilis](RELEASE_CHECKLIST.md), tanpa pemeriksaan ulang database tujuan dalam pembaruan dokumen ini. Tabel konseptual target [PRD](PRD.md) di bawah bukan inventaris tabel aktual.
 
 ## Kelompok entitas
 
@@ -47,7 +47,7 @@ Definisikan kamus kolom, enum status, transisi yang diizinkan, mapping pengguna 
 
 ## Penambahan modul guru
 
-Migrasi berurutan: `supabase/migrations/20261130151245_teacher_workspace_modules.sql`, setelah baseline `20261130105201`. `server/schema.sql` tetap merepresentasikan baseline; gunakan seluruh rantai migrasi untuk database baru.
+Urutan sumber skema: baseline `20261130105201_live_exam_postgresql.sql`, modul guru `20261130151245_teacher_workspace_modules.sql`, lalu jadwal `20261130170000_exam_session_schedule.sql`. `server/schema.sql` adalah salinan baseline historis, bukan skema lengkap atau entry point migrasi. Gunakan seluruh rantai migrasi untuk database baru; runner lokal/QA memakai riwayat dan pemeriksaan bentuk skema sebagaimana dijelaskan di atas.
 
 - `teacher_accounts` dan `teaching_assignments`: akun individual, hash kata sandi, role/status, scope kelas/mapel. `auth_sessions.teacher_id` nullable untuk kompatibilitas akun pengelola awal.
 - `classrooms` dan `students`: master kelas IV-A, nomor unik per kelas, status aktif dan revision. Peserta sesi menyimpan snapshot identitas dan `student_id` opsional.
@@ -55,4 +55,4 @@ Migrasi berurutan: `supabase/migrations/20261130151245_teacher_workspace_modules
 - `exam_sessions.archived,parent_id,kind,run_no`: arsip dan hubungan sesi duplikasi/remedial. `participants.source_participant_id` menghubungkan peserta ke percobaan sebelumnya.
 - `audit_logs.actor_id,actor_name,details_json`: identitas pelaku serta perubahan sebelum/sesudah. PIN dan hash kata sandi tidak dimasukkan dalam rincian audit.
 
-Tabel privat memakai RLS, tanpa hak untuk PUBLIC, anon, authenticated. Server mengakses PostgreSQL melalui koneksi backend dan memeriksa izin setiap permintaan; klien tidak membaca tabel melalui Data API. Indeks disediakan untuk relasi guru/siswa/sesi sumber dan audit terbaru. Migrasi ini sudah diuji lokal/QA; penerapan produksi merupakan langkah rilis terpisah.
+Tabel privat memakai RLS, tanpa hak untuk PUBLIC, anon, authenticated. Server mengakses PostgreSQL melalui koneksi backend dan memeriksa izin setiap permintaan; klien tidak membaca tabel melalui Data API. Indeks disediakan untuk relasi guru/siswa/sesi sumber dan audit terbaru. Bukti pengujian lokal/QA dan riwayat penerapan lingkungan tujuan dicatat terpisah; penerapan migrasi tidak berarti pilot atau restore backup sudah lulus.

@@ -24,7 +24,7 @@ Tanggal mulai: 30 November 2026. Target: delapan modul guru bekerja dengan API P
 - Nilai 0 berbeda dari belum dinilai. Rekap final 0–100 hanya ditampilkan ketika koreksi lengkap; server tetap menentukan publikasi.
 - Tidak mengimpor berkas siswa sebenarnya atau menjalankan migrasi produksi otomatis. Fixture pengujian memakai siswa contoh.
 
-## Bukti
+## Bukti historis penerimaan lokal/QA — 30 November 2026
 
 - `npm run test:modules`: 11 skenario lulus pada PostgreSQL QA; scope akun dan versi terbaru, pencabutan sesi, duplikat master, snapshot, nilai/remedial, gambar, RLS, PG delapan pilihan, serta Excel/PDF.
 - `npm run test:modules:browser`: 5 skenario lulus pada API QA nyata. Impor/master roster, duplikasi/arsip, bank/gambar/versi, konflik/draft/koreksi/unduhan/remedial, akun individual.
@@ -40,4 +40,8 @@ Tanggal mulai: 30 November 2026. Target: delapan modul guru bekerja dengan API P
 
 ## Batas verifikasi dan rilis
 
-Produksi belum dimigrasikan atau di-deploy. Pengujian perangkat fisik, pembaca layar, beban serentak, backup/restore dan pilot guru belum dilakukan. Sistem masih satu sekolah dengan akun bootstrap lama sebagai pengelola; Supabase Auth multisekolah bukan bagian implementasi ini. Berkas siswa sebenarnya belum diimpor. Lihat [panduan modul](TEACHER_MODULE_GUIDE.md) untuk operasi serta urutan rilis.
+Pada akhir implementasi lokal/QA awal, produksi belum dimigrasikan atau di-deploy dan berkas siswa sebenarnya belum diimpor. Batas tersebut menjelaskan cakupan bukti historis di atas.
+
+Pembaruan dokumentasi 1 Desember 2026: [checklist operasi](RELEASE_CHECKLIST.md#reseed-semua-env--jadwal-dikonfirmasi-pengguna) mencatat migrasi/reseed pada local, QA, demo dan produksi, impor 31 siswa, akun individual beserta penugasan, dan deployment backend/frontend berikutnya. Catatan itu juga memuat pengujian jadwal setelah suite awal; total 48 skenario di atas bukan inventaris suite terbaru. Layanan dan hasil tes tidak diperiksa ulang dalam pembaruan dokumen ini.
+
+Pengujian perangkat fisik, pembaca layar, beban serentak, restore backup dan pilot tetap belum dinyatakan lulus. Sistem masih satu sekolah dengan akun individual dan akun bootstrap pengelola; Supabase Auth multisekolah belum diimplementasikan. Sumber modul dan perbaikan review sudah masuk Git; deployment backend tidak otomatis mengikuti push Pages dan harus dicatat pada checklist. Lihat [panduan modul](TEACHER_MODULE_GUIDE.md) untuk operasi serta urutan rilis.

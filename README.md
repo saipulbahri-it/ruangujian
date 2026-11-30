@@ -195,6 +195,7 @@ Rincian penerimaan dan bukti pengujian tersedia di:
 - [Panduan UI/UX](docs/UI_UX_GUIDELINES.md)
 - [Roadmap pengembangan](docs/DEVELOPMENT_ROADMAP.md)
 - [Daftar tugas](docs/TASKS.md)
+- [Rencana auth, skeleton shadcn/ui dan PWA](docs/AUTH_PWA_PLAN.md)
 - [Checklist rilis](docs/RELEASE_CHECKLIST.md)
 
 Catatan akses operator di `docs/AKSES.md` bersifat lokal dan diabaikan Git.

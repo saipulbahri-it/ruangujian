@@ -53,4 +53,6 @@ Migrasi lokal memakai `npm run migrate:local`. Kedua perintah migrasi menolak UR
 
 ## Prasyarat rilis
 
-Migrasi `20261130151245_teacher_workspace_modules.sql` harus diterapkan setelah baseline dan sebelum backend baru dirilis. Endpoint Edge Function mengimpor modul server baru; deploy frontend saja tidak cukup. Lakukan backup serta verifikasi restore, penerapan migrasi dan Edge Function, lalu frontend Cloudflare Pages, dan uji akun guru serta satu alur siswa pada lingkungan tujuan. Eksekusi ini belum menerapkan migrasi atau deployment produksi.
+Terapkan seluruh rantai migrasi secara berurutan: baseline `20261130105201`, modul guru `20261130151245`, lalu jadwal `20261130170000`, sebelum backend yang bergantung padanya dirilis. Endpoint Edge Function mengimpor modul server baru; deploy frontend saja tidak cukup. Untuk perubahan berikutnya, lakukan backup serta verifikasi restore, penerapan migrasi dan Edge Function, lalu frontend Cloudflare Pages, dan uji akun guru serta satu alur siswa pada lingkungan tujuan.
+
+Menurut [checklist rilis](RELEASE_CHECKLIST.md), migrasi/reseed dan deployment produksi/demo sudah dicatat setelah penerimaan lokal awal. Catatan ini tidak diperiksa ulang terhadap layanan dalam pembaruan dokumentasi 1 Desember 2026. Pilot, beban dan restore backup tetap terbuka; deployment bukan persetujuan pilot.
