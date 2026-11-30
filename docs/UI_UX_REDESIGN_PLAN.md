@@ -2,7 +2,7 @@
 
 Tanggal: 30 November 2026. Status awal: rencana implementasi, belum dikerjakan. Plan ini menindaklanjuti audit tampilan pada commit `9aeec8e` dan mencatat perubahan working tree yang masih memerlukan verifikasi. Pembuatan plan tidak mengubah aplikasi atau deployment.
 
-Pembaruan 30 November 2026: UX-03 selesai diverifikasi lokal, disertai redesign login guru dan identitas kelas pada area ilustrasi. Judul memakai font sans-serif tebal, dengan kata Ruang putih dan Ujian hijau limau. Hasil pemeriksaan tercatat di [checklist UI/UX](UI_UX_CHECKLIST.md). Task lain tetap terbuka; pemeriksaan login memakai API tiruan dan belum mencakup pilot atau autentikasi produksi.
+Pembaruan 30 November 2026: UX-03 selesai diverifikasi lokal, disertai redesign login guru dan identitas kelas pada area ilustrasi. Judul memakai font sans-serif tebal, dengan kata Ruang putih dan Ujian hijau limau. Hasil pemeriksaan tercatat di [checklist UI/UX](UI_UX_CHECKLIST.md). UX-08 juga selesai diverifikasi lokal setelah adopsi shadcn/ui. UX-10 mendapat panel koreksi per soal, gambar, status draft, dan perlindungan saat keluar, tetapi halaman koreksi ber-URL sendiri masih terbuka. Rincian implementasi berada di [catatan shadcn/UI](SHADCN_UI.md). Task lain tetap terbuka; pemeriksaan login memakai API tiruan dan belum mencakup pilot atau autentikasi produksi.
 
 Tujuan: siswa SD dapat masuk, mengerjakan, memeriksa, dan mengumpulkan jawaban dengan jelas; guru dapat menemukan peserta dan menilai jawaban tanpa scroll panjang. Pertahankan identitas hijau, tema terang, dan keterbacaan dari [panduan UI/UX](UI_UX_GUIDELINES.md).
 
@@ -125,12 +125,12 @@ Selesai jika status tidak saling bertentangan pada jaringan normal, lambat, terp
 
 Prioritas: tinggi. Dependensi: UX-02. Area: daftar peserta dalam `src/components/live/teacher.tsx`.
 
-- [ ] Tampilkan ringkasan total peserta, belum mulai, sedang mengerjakan, dan terkumpul berdasarkan data sesi yang sama.
-- [ ] Tambahkan pencarian nama/nomor, filter status, serta keadaan hasil pencarian kosong.
-- [ ] Gunakan tabel ringkas desktop: nomor, nama, progres, status, waktu pengumpulan, dan tindakan; gunakan daftar padat pada mobile.
-- [ ] Tampilkan waktu pembaruan terakhir dan pesan gagal memuat status; data lama tidak diberi kesan sebagai data terbaru.
-- [ ] Pertahankan pencarian/filter saat refresh otomatis dan perubahan data peserta; sediakan reset filter saat mengganti sesi.
-- [ ] Jangan menampilkan status “online” sebelum backend menyediakan bukti aktivitas yang sesuai.
+- [x] Tampilkan ringkasan total peserta, belum mulai, sedang mengerjakan, dan terkumpul berdasarkan data sesi yang sama.
+- [x] Tambahkan pencarian nama/nomor, filter status, serta keadaan hasil pencarian kosong.
+- [x] Gunakan tabel ringkas desktop: nomor, nama, progres, status, waktu pengumpulan, dan tindakan; gunakan daftar padat pada mobile.
+- [x] Tampilkan waktu pembaruan terakhir dan pesan gagal memuat status; data lama tidak diberi kesan sebagai data terbaru.
+- [x] Pertahankan pencarian/filter saat refresh otomatis dan perubahan data peserta; sediakan reset filter saat mengganti sesi.
+- [x] Jangan menampilkan status “online” sebelum backend menyediakan bukti aktivitas yang sesuai.
 
 Selesai jika pada fixture 32 peserta, guru dapat menemukan peserta tertentu dan semua peserta belum mengumpulkan melalui pencarian/filter, tanpa menelusuri seluruh daftar.
 
@@ -153,16 +153,18 @@ Selesai jika tindakan utama setiap tahap jelas dan guru dapat membedakan perubah
 
 Prioritas: tinggi. Dependensi: UX-02. Area: `GradePanel`, routing App Router, serta API koreksi yang sudah ada.
 
-- [ ] Buat halaman koreksi yang kompatibel dengan static export Cloudflare Pages; ID percobaan tetap diverifikasi API server.
-- [ ] Buka soal tertulis pertama yang belum dinilai; PG otomatis dapat ditinjau dalam bagian terpisah.
-- [ ] Pada desktop, susun navigasi soal/peserta, jawaban, dan rubrik/skor agar dapat dibandingkan tanpa scroll panjang.
-- [ ] Pada mobile, tampilkan satu soal tertulis dengan jawaban, rubrik, skor, dan catatan dalam urutan baca yang jelas.
-- [ ] Tambahkan sebelumnya/berikutnya, filter belum dinilai, progres koreksi, dan aksi simpan yang terjangkau.
-- [ ] Bedakan skor nol, belum dinilai, perubahan belum tersimpan, sedang menyimpan, berhasil, serta konflik revisi.
-- [ ] Lindungi perubahan yang belum disimpan saat berganti peserta/halaman. Nilai dianggap tersimpan setelah respons server berhasil.
-- [ ] Pertahankan pembatasan hasil terbit dan kebutuhan penarikan publikasi sebelum koreksi ulang.
+- [x] Buat halaman koreksi yang kompatibel dengan static export Cloudflare Pages; ID percobaan tetap diverifikasi API server.
+- [x] Buka soal tertulis pertama yang belum dinilai; PG otomatis dapat ditinjau dalam bagian terpisah.
+- [x] Pada desktop, susun navigasi soal/peserta, jawaban, dan rubrik/skor agar dapat dibandingkan tanpa scroll panjang.
+- [x] Pada mobile, tampilkan satu soal tertulis dengan jawaban, rubrik, skor, dan catatan dalam urutan baca yang jelas.
+- [x] Tambahkan sebelumnya/berikutnya, filter belum dinilai, progres koreksi, dan aksi simpan yang terjangkau.
+- [x] Bedakan skor nol, belum dinilai, perubahan belum tersimpan, sedang menyimpan, berhasil, serta konflik revisi.
+- [x] Lindungi perubahan yang belum disimpan saat berganti peserta/halaman. Nilai dianggap tersimpan setelah respons server berhasil.
+- [x] Pertahankan pembatasan hasil terbit dan kebutuhan penarikan publikasi sebelum koreksi ulang.
 
 Selesai jika pada desktop 1440 × 1000 px, kolom skor untuk soal tertulis pertama tersedia pada tampilan awal setelah halaman koreksi dimuat, tanpa melewati 30 PG. Navigasi dan penyimpanan tetap benar saat guru berpindah peserta.
+
+Penerimaan lokal modul guru: halaman `/guru/koreksi`, konflik/draft/navigasi diuji pada PostgreSQL QA; bukti dan batas ada di [TEACHER_MODULE_PLAN.md](TEACHER_MODULE_PLAN.md). Pilot serta verifikasi perangkat fisik masih terbuka.
 
 ## Tahap E — penerimaan
 

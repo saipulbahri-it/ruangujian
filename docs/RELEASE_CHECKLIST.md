@@ -47,13 +47,49 @@ Profil `qa` memakai PostgreSQL 14 database `ruang_ujian_qa` pada port 55436, buk
 - [x] Preview/staging memakai database Supabase yang sama dengan produksi; sesi, peserta, dan hasil bersama.
 - [x] Kode `ecc5a40` sudah di-push ke `dev`, `main`, dan `staging`; Production dan Preview mendeploy otomatis dan menyajikan aset commit tersebut.
 - [ ] Uji alur peserta lengkap (masuk, autosave, submit, bukti) di produksi dan preview setelah roster dibuat.
-- [ ] Uji ekspor, backup/restore, kapasitas peserta, koreksi, dan publikasi pada proyek tujuan.
+- [ ] Terapkan migrasi modul guru dan uji Excel/PDF, remedial, koreksi serta publikasi pada proyek tujuan.
+- [ ] Uji backup/restore dan kapasitas peserta pada proyek tujuan.
 - [ ] Masukkan roster peserta sebenarnya, simpan kartu akses dengan aman, dan pastikan hanya guru berwenang menerima akses guru.
 - [ ] Guru menyetujui pilot sebelum membuka sesi produksi. Jangan membuka sesi hanya karena jam target sudah tiba.
 
 ## Catatan operasi
 
-Sesi dimulai sebagai draft. PIN hanya tampil saat dibuat atau diganti, dan disimpan sebagai hash dalam database. Penggantian PIN mencabut sesi login peserta, tetapi mempertahankan jawaban. Finalisasi guru setelah sesi ditutup tidak memasukkan jawaban lokal yang belum diterima server. Arsip JSON adalah fitur awal; Excel/PDF dan remedial belum diimplementasikan pada backend ini.
+### Demo terisolasi (30 November 2026)
+
+- [x] Branch `demo` menyajikan <https://demo.ruang-ujian-sd.pages.dev> dengan database Supabase terpisah `whdknkbhbffrbkmpgsuz`.
+- [x] Migrasi dasar dan modul guru diterapkan hanya pada demo; data produksi tidak disalin.
+- [x] Secret Pages Preview `SUPABASE_API_URL_DEMO` diarahkan ke Edge Function demo dan deployment diulang.
+- [x] Verifikasi awal demo: health/login/logout `200`, kata sandi salah `401`, origin asing `403`. Setelah reseed, identitas guru `nadia`, 31 siswa aktif dan penolakan masuk sebelum jadwal juga terverifikasi.
+- [x] Kata sandi database demo dirotasi dan token setup sementara dicabut; nilai rahasia tidak dicantumkan dalam catatan ini.
+- [ ] Pilot peserta lengkap, backup/restore, dan kapasitas demo belum diuji. Gate produksi/preview di atas tetap terbuka; verifikasi demo bukan persetujuan rilis produksi.
+
+### Reseed semua env — jadwal dikonfirmasi pengguna
+
+- [x] Pengguna memilih **Selasa, 1 Desember 2026 08.00 WIB**, bukan Senin, dan mengizinkan penghapusan sesi/jawaban lama setelah backup.
+- [x] Snapshot data, kolom, indeks dan constraint keempat database disimpan dengan izin 0600 di `.private/reseed-dec01/backups/` sebelum migrasi/penghapusan.
+- [x] Akun individual `nadia` ditugaskan ke IV-A, memakai hash tersendiri sesuai secret setiap env; nilai kata sandi tidak dicantumkan di Git.
+- [x] Reseed paket asli 40 soal/4 gambar dan 31 siswa dari Excel; seluruh siswa aktif IV-A menjadi peserta, terhubung lewat `student_id`.
+- [x] Sesi pengganti **FF1D5D6D** dibuat pada local, QA, demo dan produksi; produksi/staging/dev berbagi sesi yang sama di satu database.
+- [x] `scheduled_at=1796086800000` ditegakkan saat join dan start, termasuk bagi sesi login yang sudah ada; mulai otomatis diizinkan saat waktu server mencapai jadwal.
+- [x] 19 pengujian modul termasuk 8 regresi jadwal lulus hanya pada database QA; lint, typecheck, build juga lulus. Pengujian otomatis tidak dijalankan terhadap produksi.
+- [x] Edge Functions diperbarui pada project demo dan produksi. Frontend melalui deploy langsung: demo `cc1dfa0b`, staging `f9c1b346`, dev `eb6d3391`, produksi `605bbcbf`.
+- [x] Backend lokal/QA di-restart dan pembatas jadwalnya diverifikasi; kedua token sementara operasi (Supabase dan Cloudflare) dicabut dan file token dihapus.
+- [x] Sumber modul guru, migrasi dan penjaga jadwal disertakan dalam perubahan Git ini. Riwayat deployment langsung di atas tetap dicatat sebagai working-tree deployment, bukan bukti bahwa backend mengikuti push Git secara otomatis.
+- [ ] Restore backup, beban peserta, dan pilot end-to-end produksi tetap belum diverifikasi. Durasi adalah 90 menit dari mulai masing-masing peserta, bukan cutoff bersama pukul 09.30.
+
+### Gerbang commit setelah review
+
+- [x] Backup harus cocok dengan fingerprint data saat lock penghapusan sudah dipegang, dan tidak dapat dipakai ulang setelah reseed berhasil.
+- [x] Runner migrasi bersama mencatat/adopsi skema lengkap; sumber soal tetap terpilih meskipun ada versi lebih tinggi yang diarsipkan.
+- [x] Login paralel tidak melewati reset/pencabutan akun; pelanggaran constraint dipetakan setelah rollback tanpa membocorkan SQL atau data privat.
+- [x] 97 pengujian lulus: 15 demo, 10 workspace guru, 60 modul, 7 live dan 5 browser modul. Pengujian database memakai instance sementara `127.0.0.1:55437/ruang_ujian_qa`, bukan database env berisi roster nyata.
+- [x] Lint, typecheck, build dan pemeriksaan diff/rahasia dilakukan sebelum commit; `docs/AKSES.md`, spreadsheet, kartu akses dan `.private/` tidak dimasukkan ke Git.
+- [ ] Perbaikan backend pascareview perlu deployment Edge Function terpisah; push branch hanya memicu build Pages.
+
+Sesi dimulai sebagai draft. PIN hanya tampil saat dibuat atau diganti, dan disimpan sebagai hash dalam database. Penggantian PIN mencabut sesi login peserta, tetapi mempertahankan jawaban. Finalisasi guru setelah sesi ditutup tidak memasukkan jawaban lokal yang belum diterima server. Arsip JSON, Excel/PDF, akun guru individual dan remedial telah diimplementasikan
+untuk verifikasi lokal/QA. Fitur-fitur tersebut belum menjadi syarat lulus rilis
+produksi sampai migrasi, deploy, backup/restore dan pengujian lingkungan tujuan
+dijalankan.
 
 Pengembangan lokal: `npm run dev:api` memakai `.private/local.vars`, database `ruang_ujian_local`, dan origin `http://localhost:3000`; jalankan `npm run dev` untuk frontend. Uji QA menyerupai Pages: `npm run dev:api:qa` memakai `.private/qa.vars`, database `ruang_ujian_qa`, dan origin `http://127.0.0.1:8788`, lalu `npm run build` dan `npm start -- --binding SUPABASE_API_URL=http://127.0.0.1:8791`. Port 8790 dikhususkan untuk profil `local`. Akses guru lokal, QA, dan produksi berturut-turut ada di `.private/teacher-local.txt`, `.private/teacher-qa.txt`, dan `.private/teacher-production.txt`. Semua tidak masuk Git dan tidak boleh dicetak ke log.
 

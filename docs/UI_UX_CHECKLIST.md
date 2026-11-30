@@ -54,3 +54,34 @@ Belum menyatakan kepatuhan WCAG menyeluruh. Pengujian perangkat fisik, pembaca l
 - [x] Regresi login peserta, lint, typecheck, dan build lulus setelah komponen login dipakai bersama.
 
 Bukti lokal: `.local/teacher-login/results.json`, screenshot `.local/teacher-login/teacher-*.png`, serta `.local/login-green/results.json`. Pemeriksaan ini menggunakan respons API tiruan dan tidak menguji autentikasi server produksi atau perangkat fisik.
+
+## Adopsi shadcn/ui Maia Emerald — 30 November 2026
+
+Referensi, asal komponen dan penyesuaian tema: [SHADCN_UI.md](SHADCN_UI.md). Pemeriksaan ini mencakup working tree setelah migrasi UI, menggunakan respons API tiruan.
+
+- [x] Komponen berasal dari registry resmi base-maia, memakai Inter lokal dan Lucide; warna hijau serta identitas kelas tetap digunakan.
+- [x] Login peserta/guru menggunakan Card, Button, Input, Label, dan Dialog. Regresi PIN/kata sandi, error, koneksi gagal, bantuan, masuk dan keluar diperiksa.
+- [x] Monitoring memiliki ringkasan roster, pencarian/filter, 10 peserta per halaman, waktu pembaruan dan pesan kegagalan polling yang mempertahankan data terakhir.
+- [x] Tab memisahkan peserta, paket soal dan tindakan sesi. Kontrak API dan pemeriksaan publikasi di server dipertahankan.
+- [x] Koreksi membuka soal tertulis belum dinilai, menampilkan gambar/rubrik, menavigasi per soal, membedakan nol dari belum dinilai, dan melindungi perubahan saat ditutup.
+- [x] Konflik koreksi mempertahankan input; pesan berhasil tidak ditampilkan untuk perubahan berikutnya yang belum tersimpan.
+- [x] Keyboard dialog, Escape dan pemulihan fokus diuji; halaman guru diperiksa pada 320, 390, 768 dan 1440 px. Pada teks 200%, tombol simpan panel koreksi tetap dapat dijangkau dan tidak melewati batas horizontal viewport.
+- [x] Axe tidak menemukan pelanggaran pada aturan WCAG 2 A/AA serta 2.1 AA yang dijalankan pada monitoring dan panel koreksi. Warna teks sekunder diperkuat setelah temuan kontras pada background abu-abu.
+- [x] Sembilan skenario `npm run test:teacher` lulus. Lint, typecheck, dan build lulus.
+
+Screenshot: `.local/shadcn/monitor-*.png`, `grade-desktop.png`, `grade-mobile.png`, `grade-zoom200.png`. Pemeriksaan tidak mencakup perangkat fisik, pembaca layar, uji beban, atau pengujian database/autentikasi produksi. Status tersebut merupakan cakupan migrasi komponen awal; implementasi modul berikutnya dicatat di bawah.
+
+
+## Modul guru dengan API nyata — 30 November 2026
+
+- [x] Navigasi Monitoring, Sesi, Peserta & kelas, Bank soal, Hasil, dan Akun konsisten; tema forest/paper menyatu dengan login.
+- [x] Impor Excel membutuhkan pratinjau/validasi dan konfirmasi simpan; duplikat ditandai sebelum server menerima data.
+- [x] Kartu PIN baru tetap tampil setelah daftar sesi diperbarui. Arsip dan checklist membedakan kesiapan pembukaan dari publikasi.
+- [x] Koreksi punya URL khusus, navigasi siswa/soal, progres, gambar, filter belum dinilai, perlindungan draft, dan rekonsiliasi konflik yang mempertahankan bagian guru lain.
+- [x] Rekap membedakan nol dan belum dinilai; Excel/PDF berasal dari snapshot server. Remedial menampilkan riwayat nilai sumber.
+- [x] Akun individual dan penugasan diperiksa melalui login browser nyata; tindakan administrasi ditolak untuk akun guru biasa.
+- [x] Lima halaman modul diperiksa pada 320/390/1440 px; axe tidak menemukan pelanggaran aturan WCAG 2 A/AA dan 2.1 AA yang dijalankan.
+- [x] PDF unduhan dirender dan ditinjau visual, termasuk teks Unicode serta pemenggalan jawaban panjang.
+- [ ] Uji perangkat fisik, pembaca layar, uji beban serta pilot kelas dan produksi.
+
+Bukti: `.local/module-verification/`; rincian task, API/database dan batas penerimaan: [TEACHER_MODULE_PLAN.md](TEACHER_MODULE_PLAN.md).

@@ -86,7 +86,7 @@ for line in lines[lines.index("URAIAN")+1:]:
 assert len(answers) == 40
 catalog = {"id": exam_id, "title": "SAS Ganjil Pendidikan Pancasila IV-A 2026/2027", "subject": "Pendidikan Pancasila", "classroom": "IV-A", "duration": 90, "questions": questions, "answerKey": answers, "sourceSha256": source_hash}
 (OUT / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=2))
-sql = ["INSERT INTO ruang_ujian.exams (id,title,subject,classroom,duration_minutes,questions_json,answer_key_json,source_sha256) VALUES (" + ",".join(quote(v) for v in [exam_id,catalog["title"],catalog["subject"],catalog["classroom"],90,json.dumps(questions,ensure_ascii=False),json.dumps(answers,ensure_ascii=False),source_hash]) + ") ON CONFLICT(id) DO NOTHING;"]
+sql = ["INSERT INTO ruang_ujian.exams (id,title,subject,classroom,duration_minutes,questions_json,answer_key_json,source_sha256,bank_id) VALUES (" + ",".join(quote(v) for v in [exam_id,catalog["title"],catalog["subject"],catalog["classroom"],90,json.dumps(questions,ensure_ascii=False),json.dumps(answers,ensure_ascii=False),source_hash,exam_id]) + ") ON CONFLICT(id) DO NOTHING;"]
 for asset_id, asset in assets.items():
     sql.append("INSERT INTO ruang_ujian.media (id,exam_id,mime,base64) VALUES (" + ",".join(quote(v) for v in [asset_id,exam_id,asset["mime"],asset["base64"]]) + ") ON CONFLICT(id) DO NOTHING;")
 (OUT / "catalog.sql").write_text("\n".join(sql))

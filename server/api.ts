@@ -1,3 +1,12 @@
+import { teacherModules, readiness } from "./teacher-modules.ts";
+import {
+  TeacherError,
+  requireExam,
+  requireMedia,
+  recordAudit,
+  scopeSql,
+  type TeacherIdentity,
+} from "./teacher-access.ts";
 import { Database, type Statement } from "./database.ts";
 import { z } from "zod";
 import type {
@@ -18,6 +27,7 @@ export interface Env {
   APP_ORIGIN: string;
   AUTH_SECRET: string;
   TEACHER_PASSWORD_HASH: string;
+  teacher?: TeacherIdentity;
 }
 
 function allowedOrigin(origin: string | null, appOrigin: string) {
@@ -35,7 +45,11 @@ function allowedOrigin(origin: string | null, appOrigin: string) {
   }
 }
 
-type Auth = { role: "teacher" | "student"; participant_id: string | null };
+type Auth = {
+  role: "teacher" | "student";
+  participant_id: string | null;
+  teacher_id: string | null;
+};
 type AttemptRow = {
   id: string;
   participant_id: string;
@@ -83,6 +97,15 @@ class ApiError extends Error {
   }
 }
 const bad = (message: string) => new ApiError(400, "INVALID_INPUT", message);
+function checkSchedule(scheduledAt: number | null, now: number) {
+  if (scheduledAt !== null && scheduledAt > now)
+    throw new ApiError(
+      409,
+      "SESSION_NOT_STARTED",
+      "Ujian belum dimulai sesuai jadwal.",
+      { scheduledAt, serverNow: now },
+    );
+}
 const json = (data: unknown, status = 200, headers: HeadersInit = {}) =>
   Response.json(data, {
     status,
@@ -100,7 +123,7 @@ const submitSchema = z.object({
   flagged: z.array(z.string().max(80)).max(100),
   idempotencyKey: uid.optional(),
 });
-async function body(request: Request) {
+async function body(request: Request, limit = 300000) {
   if (!request.headers.get("Content-Type")?.startsWith("application/json"))
     throw bad("Gunakan permintaan JSON.");
   const reader = request.body?.getReader();
@@ -111,7 +134,7 @@ async function body(request: Request) {
     const { done, value } = await reader.read();
     if (done) break;
     length += value.byteLength;
-    if (length > 300000) {
+    if (length > limit) {
       await reader.cancel();
       throw new ApiError(413, "PAYLOAD_TOO_LARGE", "Data terlalu besar.");
     }
@@ -132,15 +155,13 @@ async function body(request: Request) {
 function stmt(env: Env, sql: string, ...values: (string | number | null)[]) {
   return env.DB.prepare(sql).bind(...values);
 }
-async function audit(env: Env, action: string, id: string) {
-  await stmt(
-    env,
-    "INSERT INTO ruang_ujian.audit_logs VALUES (?,?,?,?)",
-    crypto.randomUUID(),
-    action,
-    id,
-    Date.now(),
-  ).run();
+async function audit(
+  env: Env,
+  action: string,
+  id: string,
+  details: Record<string, unknown> = {},
+) {
+  await recordAudit(env, action, id, details);
 }
 async function authenticate(
   env: Env,
@@ -157,7 +178,7 @@ async function authenticate(
     throw new ApiError(401, "UNAUTHENTICATED", "Silakan masuk kembali.");
   const auth = await stmt(
     env,
-    "SELECT role,participant_id FROM ruang_ujian.auth_sessions WHERE token_hash=? AND role=? AND expires_at>?",
+    "SELECT role,participant_id,teacher_id FROM ruang_ujian.auth_sessions WHERE token_hash=? AND role=? AND expires_at>?",
     await sha256(cookie),
     role,
     Date.now(),
@@ -168,6 +189,27 @@ async function authenticate(
       "UNAUTHENTICATED",
       "Sesi masuk berakhir. Silakan masuk kembali.",
     );
+  if (role === "teacher") {
+    if (auth.teacher_id) {
+      const teacher = await env.DB.prepare(
+        "SELECT id,name,role FROM ruang_ujian.teacher_accounts WHERE id=? AND active=1 FOR SHARE",
+      )
+        .bind(auth.teacher_id)
+        .first<TeacherIdentity>();
+      if (!teacher)
+        throw new ApiError(
+          401,
+          "UNAUTHENTICATED",
+          "Akun guru tidak aktif. Masuk kembali.",
+        );
+      env.teacher = teacher;
+    } else
+      env.teacher = {
+        id: null,
+        name: "Ibu Nadia Karlina, S.Pd., Gr.",
+        role: "admin",
+      };
+  }
   return auth;
 }
 async function issueCookie(
@@ -175,16 +217,18 @@ async function issueCookie(
   role: Auth["role"],
   participant: string | null,
   request: Request,
+  teacherId: string | null = null,
 ) {
   const token = randomHex();
   const maxAge = role === "teacher" ? 28800 : 21600;
   await stmt(
     env,
-    "INSERT INTO ruang_ujian.auth_sessions VALUES (?,?,?,?)",
+    "INSERT INTO ruang_ujian.auth_sessions (token_hash,role,participant_id,expires_at,teacher_id) VALUES (?,?,?,?,?)",
     await sha256(token),
     role,
     participant,
     Date.now() + maxAge * 1000,
+    teacherId,
   ).run();
   return `ruang_${role}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${new URL(request.url).protocol === "https:" ? "; Secure" : ""}`;
 }
@@ -224,7 +268,9 @@ function parsedAnswers(qs: LiveQuestion[], data: z.infer<typeof submitSchema>) {
     const q = valid.get(id);
     if (
       !q ||
-      (q.type === "Pilihan ganda" && value !== "" && !/^[0-3]$/.test(value))
+      (q.type === "Pilihan ganda" &&
+        value !== "" &&
+        (!/^[0-7]$/.test(value) || Number(value) >= q.options.length))
     )
       throw bad("Jawaban tidak sesuai soal.");
   }
@@ -339,7 +385,10 @@ async function route(request: Request, env: Env): Promise<Response> {
       );
     const path = new URL(request.url).pathname.replace(/\/$/, "");
     const method = request.method;
-    if (method !== "GET" && !allowedOrigin(request.headers.get("Origin"), env.APP_ORIGIN))
+    if (
+      method !== "GET" &&
+      !allowedOrigin(request.headers.get("Origin"), env.APP_ORIGIN)
+    )
       throw new ApiError(
         403,
         "INVALID_ORIGIN",
@@ -351,14 +400,28 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
     if (method === "POST" && path === "/api/teacher/login") {
       const data = z
-        .object({ password: z.string().min(1).max(200) })
+        .object({
+          username: z.string().trim().toLowerCase().min(3).max(80).optional(),
+          password: z.string().min(1).max(200),
+        })
         .parse(await body(request));
       const bucket = await throttle(env, "teacher");
+      const account = data.username
+        ? await env.DB.prepare(
+            // Hold through session insertion/commit. FOR SHARE conflicts with
+            // password/active/username updates, but permits the session FK check.
+            "SELECT id,password_hash FROM ruang_ujian.teacher_accounts WHERE username=? AND active=1 FOR SHARE",
+          )
+            .bind(data.username)
+            .first<{ id: string; password_hash: string }>()
+        : null;
       if (
         !(await verifyPassword(
           data.password,
           env.AUTH_SECRET,
-          env.TEACHER_PASSWORD_HASH,
+          data.username
+            ? (account?.password_hash ?? dummyHash)
+            : env.TEACHER_PASSWORD_HASH,
         ))
       )
         throw new ApiError(
@@ -372,7 +435,13 @@ async function route(request: Request, env: Env): Promise<Response> {
         bucket,
       ).run();
       return json({ ok: true }, 200, {
-        "Set-Cookie": await issueCookie(env, "teacher", null, request),
+        "Set-Cookie": await issueCookie(
+          env,
+          "teacher",
+          null,
+          request,
+          account?.id ?? null,
+        ),
       });
     }
     if (method === "POST" && path === "/api/exam/join") {
@@ -390,10 +459,15 @@ async function route(request: Request, env: Env): Promise<Response> {
       );
       const p = await stmt(
         env,
-        "SELECT p.id,p.pin_hash,s.status FROM ruang_ujian.participants p JOIN ruang_ujian.exam_sessions s ON p.session_id=s.id WHERE s.code=? AND p.code=?",
+        "SELECT p.id,p.pin_hash,s.status,s.scheduled_at FROM ruang_ujian.participants p JOIN ruang_ujian.exam_sessions s ON p.session_id=s.id WHERE s.code=? AND p.code=? FOR SHARE OF s",
         sessionCode,
         data.participantCode,
-      ).first<{ id: string; pin_hash: string; status: string }>();
+      ).first<{
+        id: string;
+        pin_hash: string;
+        status: string;
+        scheduled_at: number | null;
+      }>();
       const valid = await verifyPassword(
         data.pin,
         env.AUTH_SECRET,
@@ -411,6 +485,8 @@ async function route(request: Request, env: Env): Promise<Response> {
           "SESSION_NOT_OPEN",
           "Ujian belum dibuka oleh guru.",
         );
+      // Closed sessions still permit login to retrieve submission receipts.
+      if (p.status === "open") checkSchedule(p.scheduled_at, Date.now());
       await stmt(
         env,
         "DELETE FROM ruang_ujian.login_failures WHERE bucket=?",
@@ -445,7 +521,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       const auth = await authenticate(env, request, "student");
       const p = await stmt(
         env,
-        'SELECT p.id,p.name,p.code,s.id AS "sessionId",s.status,e.title,e.classroom,s.duration_minutes AS duration,json_array_length(e.questions_json::json) AS "questionCount" FROM ruang_ujian.participants p JOIN ruang_ujian.exam_sessions s ON s.id=p.session_id JOIN ruang_ujian.exams e ON e.id=s.exam_id WHERE p.id=?',
+        'SELECT p.id,p.name,p.code,s.id AS "sessionId",s.status,s.scheduled_at AS "scheduledAt",e.title,e.classroom,s.duration_minutes AS duration,json_array_length(e.questions_json::json) AS "questionCount" FROM ruang_ujian.participants p JOIN ruang_ujian.exam_sessions s ON s.id=p.session_id JOIN ruang_ujian.exams e ON e.id=s.exam_id WHERE p.id=?',
         auth.participant_id,
       ).first();
       const attempt = await stmt(
@@ -461,19 +537,21 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (method === "POST" && path === "/api/attempts/start") {
       const auth = await authenticate(env, request, "student");
       await body(request);
-      await stmt(
+      const session = await stmt(
         env,
-        "SELECT s.id FROM ruang_ujian.exam_sessions s JOIN ruang_ujian.participants p ON p.session_id=s.id WHERE p.id=? FOR UPDATE OF s",
+        "SELECT s.id,s.scheduled_at FROM ruang_ujian.exam_sessions s JOIN ruang_ujian.participants p ON p.session_id=s.id WHERE p.id=? FOR UPDATE OF s",
         auth.participant_id,
-      ).first();
+      ).first<{ id: string; scheduled_at: number | null }>();
       const now = Date.now();
+      if (session) checkSchedule(session.scheduled_at, now);
       await stmt(
         env,
-        `INSERT INTO ruang_ujian.attempts (id,participant_id,session_id,started_at,ends_at) SELECT ?,p.id,s.id,?::bigint,?::bigint+s.duration_minutes::bigint*60000 FROM ruang_ujian.participants p JOIN ruang_ujian.exam_sessions s ON s.id=p.session_id WHERE p.id=? AND s.status='open' ON CONFLICT(participant_id) DO NOTHING`,
+        `INSERT INTO ruang_ujian.attempts (id,participant_id,session_id,started_at,ends_at) SELECT ?,p.id,s.id,?::bigint,?::bigint+s.duration_minutes::bigint*60000 FROM ruang_ujian.participants p JOIN ruang_ujian.exam_sessions s ON s.id=p.session_id WHERE p.id=? AND s.status='open' AND (s.scheduled_at IS NULL OR s.scheduled_at<=?::bigint) ON CONFLICT(participant_id) DO NOTHING`,
         crypto.randomUUID(),
         now,
         now,
         auth.participant_id,
+        now,
       ).run();
       const a = await stmt(
         env,
@@ -600,13 +678,16 @@ async function route(request: Request, env: Env): Promise<Response> {
         return json(publicAttempt(await context(env, id)));
       }
     }
-    const assetMatch = path.match(/^\/api\/media\/(asset-[a-f0-9]+)$/);
+    const assetMatch = path.match(/^\/api\/media\/([A-Za-z0-9-]{1,100})$/);
     if (method === "GET" && assetMatch) {
       let teacher = false;
       try {
         await authenticate(env, request, "teacher");
         teacher = true;
-      } catch {}
+      } catch (error) {
+        if (!(error instanceof ApiError)) throw error;
+      }
+      if (teacher) await requireMedia(env, assetMatch[1]);
       const auth = teacher ? null : await authenticate(env, request, "student");
       const media = teacher
         ? await stmt(
@@ -616,7 +697,7 @@ async function route(request: Request, env: Env): Promise<Response> {
           ).first<{ mime: string; base64: string }>()
         : await stmt(
             env,
-            "SELECT m.mime,m.base64 FROM ruang_ujian.media m JOIN ruang_ujian.exam_sessions s ON s.exam_id=m.exam_id JOIN ruang_ujian.attempts a ON a.session_id=s.id WHERE m.id=? AND a.participant_id=? LIMIT 1",
+            "SELECT m.mime,m.base64 FROM ruang_ujian.media m JOIN ruang_ujian.exam_sessions s ON true JOIN ruang_ujian.exams e ON e.id=s.exam_id JOIN ruang_ujian.attempts a ON a.session_id=s.id WHERE m.id=? AND a.participant_id=? AND EXISTS(SELECT 1 FROM json_array_elements(e.questions_json::json) q,json_array_elements(q.value->'media') ref WHERE ref.value->>'id'=m.id) LIMIT 1",
             assetMatch[1],
             auth!.participant_id,
           ).first<{ mime: string; base64: string }>();
@@ -634,17 +715,37 @@ async function route(request: Request, env: Env): Promise<Response> {
       );
     }
     if (path.startsWith("/api/teacher/")) {
+      if (
+        method === "POST" &&
+        (path === "/api/teacher/accounts" ||
+          path === "/api/teacher/me/password")
+      ) {
+        // Take the writer gate BEFORE authenticate's account FOR SHARE lock.
+        // Otherwise concurrent self-resets can deadlock upgrading that lock,
+        // as can two administrators editing each other's accounts. Login only
+        // takes a row SHARE lock; it must never wait for this writer gate.
+        await stmt(
+          env,
+          "SELECT pg_advisory_xact_lock(hashtext(?))",
+          "ruang_ujian.teacher_account_mutations",
+        ).first();
+      }
       await authenticate(env, request, "teacher");
+      const moduleResponse = await teacherModules(request, env, body, json);
+      if (moduleResponse) return moduleResponse;
       if (method === "GET" && path === "/api/teacher/exams")
         return json(
           (
             await env.DB.prepare(
-              'SELECT id,title,subject,classroom,duration_minutes AS duration,json_array_length(questions_json::json) AS "questionCount" FROM ruang_ujian.exams ORDER BY title',
-            ).all()
+              `SELECT id,title,subject,classroom,version,bank_id,duration_minutes AS duration,json_array_length(questions_json::json) AS "questionCount" FROM ruang_ujian.exams e WHERE archived=0 AND version=(SELECT MAX(version) FROM ruang_ujian.exams v WHERE v.bank_id=e.bank_id) ${env.teacher?.role === "admin" ? "" : `AND ${scopeSql()}`} ORDER BY title`,
+            )
+              .bind(...(env.teacher?.role === "admin" ? [] : [env.teacher!.id]))
+              .all()
           ).results,
         );
       const examMatch = path.match(/^\/api\/teacher\/exams\/([A-Za-z0-9-]+)$/);
       if (method === "GET" && examMatch) {
+        await requireExam(env, examMatch[1]);
         const exam = await stmt(
           env,
           "SELECT * FROM ruang_ujian.exams WHERE id=?",
@@ -664,6 +765,12 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (method === "POST" && resetMatch) {
         await body(request);
         const id = uid.parse(resetMatch[1]);
+        const participantExam = await env.DB.prepare(
+          "SELECT s.exam_id FROM ruang_ujian.participants p JOIN ruang_ujian.exam_sessions s ON s.id=p.session_id WHERE p.id=?",
+        )
+          .bind(id)
+          .first<{ exam_id: string }>();
+        if (participantExam) await requireExam(env, participantExam.exam_id);
         if (
           !(await stmt(
             env,
@@ -693,8 +800,10 @@ async function route(request: Request, env: Env): Promise<Response> {
         return json(
           (
             await env.DB.prepare(
-              `SELECT s.*,e.title,e.classroom,(SELECT COUNT(*) FROM ruang_ujian.participants p WHERE p.session_id=s.id) AS participants,(SELECT COUNT(*) FROM ruang_ujian.attempts a WHERE a.session_id=s.id) AS started,(SELECT COUNT(*) FROM ruang_ujian.attempts a WHERE a.session_id=s.id AND a.submitted_at IS NOT NULL) AS submitted FROM ruang_ujian.exam_sessions s JOIN ruang_ujian.exams e ON e.id=s.exam_id ORDER BY s.created_at DESC`,
-            ).all()
+              `SELECT s.*,e.title,e.classroom,(SELECT COUNT(*) FROM ruang_ujian.participants p WHERE p.session_id=s.id) AS participants,(SELECT COUNT(*) FROM ruang_ujian.attempts a WHERE a.session_id=s.id) AS started,(SELECT COUNT(*) FROM ruang_ujian.attempts a WHERE a.session_id=s.id AND a.submitted_at IS NOT NULL) AS submitted FROM ruang_ujian.exam_sessions s JOIN ruang_ujian.exams e ON e.id=s.exam_id ${env.teacher?.role === "admin" ? "" : `WHERE ${scopeSql()}`} ORDER BY s.created_at DESC`,
+            )
+              .bind(...(env.teacher?.role === "admin" ? [] : [env.teacher!.id]))
+              .all()
           ).results,
         );
       if (method === "POST" && path === "/api/teacher/sessions") {
@@ -710,6 +819,7 @@ async function route(request: Request, env: Env): Promise<Response> {
                     .trim()
                     .regex(/^[A-Za-z0-9-]{1,20}$/),
                   name: z.string().trim().min(1).max(100),
+                  studentId: uid.optional(),
                 }),
               )
               .min(1)
@@ -729,6 +839,24 @@ async function route(request: Request, env: Env): Promise<Response> {
           ).first())
         )
           throw bad("Paket soal tidak ditemukan.");
+        const sourceExam = await requireExam(env, data.examId);
+        for (const p of data.participants)
+          if (p.studentId) {
+            const student = await env.DB.prepare(
+              "SELECT code,name,classroom FROM ruang_ujian.students WHERE id=? AND active=1",
+            )
+              .bind(p.studentId)
+              .first<{ code: string; name: string; classroom: string }>();
+            if (
+              !student ||
+              student.classroom !== sourceExam.classroom ||
+              student.code !== p.code ||
+              student.name !== p.name
+            )
+              throw bad(
+                "Siswa master tidak sesuai dengan peserta atau kelas paket.",
+              );
+          }
         const sessionId = crypto.randomUUID(),
           sessionCode = randomHex(4).toUpperCase();
         const credentials = [];
@@ -752,12 +880,13 @@ async function route(request: Request, env: Env): Promise<Response> {
           batch.push(
             stmt(
               env,
-              "INSERT INTO ruang_ujian.participants VALUES (?,?,?,?,?)",
+              "INSERT INTO ruang_ujian.participants (id,session_id,code,name,pin_hash,student_id) VALUES (?,?,?,?,?,?)",
               id,
               sessionId,
               p.code,
               p.name,
               await passwordHash(pin, env.AUTH_SECRET),
+              p.studentId ?? null,
             ),
           );
         }
@@ -775,11 +904,26 @@ async function route(request: Request, env: Env): Promise<Response> {
           env,
           "SELECT * FROM ruang_ujian.exam_sessions WHERE id=? FOR UPDATE",
           id,
-        ).first<{ id: string; status: string; published: number }>();
+        ).first<{
+          id: string;
+          exam_id: string;
+          status: string;
+          published: number;
+        }>();
         if (!s) throw new ApiError(404, "NOT_FOUND", "Sesi tidak ditemukan.");
+        await requireExam(env, s.exam_id);
         if (method === "DELETE" && action === "delete") {
-          if (s.status === "open")
-            throw bad("Tutup sesi sebelum menghapus.");
+          if (
+            await env.DB.prepare(
+              "SELECT id FROM ruang_ujian.exam_sessions WHERE parent_id=? LIMIT 1",
+            )
+              .bind(id)
+              .first()
+          )
+            throw bad(
+              "Sesi sumber memiliki duplikasi/remedial. Arsipkan untuk mempertahankan riwayat.",
+            );
+          if (s.status === "open") throw bad("Tutup sesi sebelum menghapus.");
           if (s.published)
             throw bad("Tarik publikasi hasil sebelum menghapus sesi.");
           await stmt(
@@ -809,6 +953,10 @@ async function route(request: Request, env: Env): Promise<Response> {
           const data = z
             .object({ status: z.enum(["open", "closed"]) })
             .parse(await body(request));
+          if (data.status === "open" && s.status === "draft") {
+            const checks = await readiness(env, id);
+            if (!checks.canOpen) throw bad(checks.openReasons.join(" "));
+          }
           if (s.status === "closed" && data.status === "open")
             throw bad(
               "Sesi tertutup tidak dibuka ulang. Buat sesi baru agar riwayat terjaga.",
@@ -831,7 +979,7 @@ async function route(request: Request, env: Env): Promise<Response> {
             (
               await stmt(
                 env,
-                `SELECT p.id,p.code,p.name,a.id AS "attemptId",a.started_at,a.ends_at,a.submitted_at,a.revision,CASE WHEN a.id IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM json_each_text(a.answers_json::json) WHERE trim(CAST(value AS TEXT))!='') END AS answered FROM ruang_ujian.participants p LEFT JOIN ruang_ujian.attempts a ON a.participant_id=p.id WHERE p.session_id=? ORDER BY p.code`,
+                `SELECT p.id,p.code,p.name,a.id AS "attemptId",a.started_at,a.ends_at,a.submitted_at,a.revision,CASE WHEN a.id IS NULL THEN 0 ELSE (SELECT COUNT(*) FROM json_each_text(a.answers_json::json) WHERE trim(CAST(value AS TEXT))!='') END AS answered,CASE WHEN a.id IS NULL THEN NULL ELSE (SELECT COUNT(*)::int FROM json_array_elements(e.questions_json::json) q WHERE q.value->>'type'!='Pilihan ganda' AND (a.manual_scores_json::jsonb -> (q.value->>'id') ->> 'score') IS NULL) END AS pending FROM ruang_ujian.participants p JOIN ruang_ujian.exam_sessions s ON s.id=p.session_id JOIN ruang_ujian.exams e ON e.id=s.exam_id LEFT JOIN ruang_ujian.attempts a ON a.participant_id=p.id WHERE p.session_id=? ORDER BY p.code`,
                 id,
               ).all()
             ).results,
@@ -922,10 +1070,14 @@ async function route(request: Request, env: Env): Promise<Response> {
       if (gradeMatch) {
         const id = uid.parse(gradeMatch[1]);
         const row = await context(env, id);
+        await requireExam(env, row.exam_id);
         const g = grading(row);
         if (method === "GET" && !gradeMatch[2])
           return json({
             id: row.id,
+            sessionId: row.session_id,
+            published: row.published,
+            title: row.title,
             name: row.name,
             code: row.participant_code,
             revision: row.revision,
@@ -947,7 +1099,7 @@ async function route(request: Request, env: Env): Promise<Response> {
               manual: z.record(
                 z.string().max(80),
                 z.object({
-                  score: z.number().min(0).max(5).nullable(),
+                  score: z.number().min(0).max(100).nullable(),
                   note: z.string().max(1000),
                 }),
               ),
@@ -979,7 +1131,11 @@ async function route(request: Request, env: Env): Promise<Response> {
               "GRADE_CONFLICT",
               "Nilai berubah, hasil sudah terbit, atau peserta belum mengumpulkan. Muat ulang data.",
             );
-          await audit(env, "attempt.graded", id);
+          await audit(env, "attempt.graded", id, {
+            before: g.manual,
+            after: data.manual,
+            gradeRevision: data.gradeRevision + 1,
+          });
           return json({ ok: true });
         }
         if (method === "POST" && gradeMatch[2] === "finalize") {
@@ -1003,6 +1159,11 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
     throw new ApiError(404, "NOT_FOUND", "Endpoint tidak ditemukan.");
   } catch (error) {
+    if (error instanceof TeacherError)
+      return json(
+        { error: { code: error.code, message: error.message } },
+        error.status,
+      );
     if (error instanceof ApiError)
       return json(
         {
@@ -1024,29 +1185,45 @@ async function route(request: Request, env: Env): Promise<Response> {
         },
         400,
       );
-    console.error(
-      JSON.stringify({
-        event: "api.failed",
-        type: error instanceof Error ? error.name : "unknown",
-      }),
-    );
-    return json(
-      {
-        error: {
-          code: "SERVER_ERROR",
-          message:
-            "Server belum dapat memproses permintaan. Jawaban di perangkat tetap dipertahankan; coba lagi.",
-        },
-      },
-      500,
-    );
+    // SQL failures must reject the transaction, not turn into a response while
+    // PostgreSQL is still in an aborted transaction. Keep validation responses
+    // above inside the transaction so failed-login throttling still commits.
+    throw error;
   }
 }
 
 export async function handle(request: Request, env: Env): Promise<Response> {
   try {
     return await env.DB.transaction((DB) => route(request, { ...env, DB }));
-  } catch {
+  } catch (error) {
+    // Only map SQL errors after the transaction has rolled back. Never return
+    // PostgreSQL messages/details: they may contain SQL or private input.
+    const databaseCode =
+      error && typeof error === "object" && "code" in error
+        ? String(error.code)
+        : "";
+    if (databaseCode === "23505")
+      return json(
+        {
+          error: {
+            code: "DUPLICATE",
+            message:
+              "Data dengan identitas yang sama sudah ada. Periksa nomor, username, atau versi data.",
+          },
+        },
+        409,
+      );
+    if (databaseCode === "23503")
+      return json(
+        {
+          error: {
+            code: "INVALID_REFERENCE",
+            message:
+              "Data yang dipilih tidak tersedia atau masih dipakai oleh riwayat lain.",
+          },
+        },
+        400,
+      );
     console.error(JSON.stringify({ event: "database.transaction.failed" }));
     return json(
       {

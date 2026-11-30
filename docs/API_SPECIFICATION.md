@@ -1,6 +1,6 @@
 # Spesifikasi API Ruang Ujian
 
-Status: daftar kebutuhan target berdasarkan [PRD](PRD.md). Endpoint operasional awal sudah diimplementasikan pada `server/api.ts` untuk Supabase Edge dan diuji di PostgreSQL lokal. Rincian API aktif di bawah berbeda dari daftar kebutuhan target; belum di-deploy ke produksi.
+Status: daftar kebutuhan target berdasarkan [PRD](PRD.md). Endpoint operasional diimplementasikan pada `server/api.ts` untuk Supabase Edge. Backend dasar dan modul guru sudah dideploy; perubahan kode berikutnya tetap memerlukan deployment Edge terpisah dari Pages. Rincian API aktif di bawah berbeda dari daftar kebutuhan target.
 
 ## API operasional awal
 
@@ -56,3 +56,41 @@ Gunakan respons JSON dengan `error.code`, `error.message`, dan ID permintaan unt
 ## Sebelum implementasi
 
 Tentukan kontrak request/response tiap endpoint, sesi autentikasi siswa, proteksi CSRF bila memakai cookie, pagination/filter, batas ukuran payload, rate limit, dan kode kesalahan bisnis. Tambahkan kontrak baca hasil siswa serta CRUD akademik/bank soal yang masih belum dirinci dalam daftar awal PRD. Verifikasi kontrak melalui pengujian otorisasi, konflik, dan retry.
+
+## Modul guru tambahan — 30 November 2026
+
+Implementasi dan penerimaan lokal: [TEACHER_MODULE_PLAN.md](TEACHER_MODULE_PLAN.md). Panduan penggunaan: [TEACHER_MODULE_GUIDE.md](TEACHER_MODULE_GUIDE.md). Semua endpoint berikut memerlukan cookie guru, dan POST memerlukan Origin aplikasi yang sesuai. Guru individual dibatasi penugasan kelas/mapel; administrasi akun hanya untuk pengelola.
+
+| Metode | Endpoint `/api` | Data / hasil utama |
+|---|---|---|
+| POST | `/teacher/login` | `{ username?: string, password }`; username kosong memakai akun bootstrap lama |
+| GET | `/teacher/me` | `id, name, role, assignments[]` |
+| POST | `/teacher/me/password` | `currentPassword, password`; verifikasi lama dan cabut seluruh sesi akun |
+| GET/POST | `/teacher/classrooms` | Daftar kelas yang dapat diakses / pengelola menambahkan `{name}` |
+| GET | `/teacher/students?classroom=IV-A` | Master siswa beserta status dan revision |
+| POST | `/teacher/students` | `{students:[{id?,code,name,classroom,active?,revision?}],updateExisting?}`; validasi seluruh batch sebelum perubahan |
+| GET/POST | `/teacher/accounts` | Daftar aman tanpa hash / simpan `id?,username,name,password?,role,active,assignments[]`; ubah akun mencabut sesi |
+| GET | `/teacher/audit` | Maksimal 200 terbaru, pelaku dan rincian; guru hanya tindakan sendiri |
+| GET/POST | `/teacher/banks` | Versi terbaru tiap bank / paket pertama |
+| GET/POST | `/teacher/banks/:id` | Snapshot versi / simpan versi baru dengan `version` yang sesuai head |
+| GET | `/teacher/banks/:id/versions` | Versi yang dapat diakses |
+| POST | `/teacher/banks/:id/archive` | `{archived:0|1}`; arsip seluruh versi bank |
+| POST | `/teacher/media` | `{examId,mime,base64}`; PNG/JPEG/WebP, maksimal 2 MB decoded |
+| GET | `/teacher/sessions/:id/readiness` | `canOpen,openReasons,canPublish,publishReasons,participants,started,incomplete,pending` |
+| POST | `/teacher/sessions/:id/archive` | `{archived:0|1}`; menolak sesi terbuka |
+| POST | `/teacher/sessions/:id/duplicate` | `{kind:'duplicate'|'remedial',duration?,participantIds?}`; kartu PIN sekali tampil |
+| GET | `/teacher/sessions/:id/results` | Snapshot soal/kunci, poin PG/manual, pending, nilai 0–100 atau null, riwayat nilai sumber |
+
+Body paket: `title,subject,classroom,duration,version?,questions[],answerKey`. Soal berisi `id,number,type,prompt,options,maxScore,media:[{id,alt}]`. Kunci per ID berisi `correctIndex` untuk PG atau `rubric` untuk soal tertulis. Penyimpanan versi tidak mengubah snapshot sesi lama. Gambar hanya dapat dibaca guru yang berwenang atau peserta pada snapshot yang mereferensikannya.
+
+Pembuatan sesi lama menerima `studentId` opsional pada tiap peserta. Server memeriksa master aktif beserta kecocokan kelas, nama, dan nomor; identitas kemudian disalin ke snapshot peserta. Remedial membutuhkan sesi sumber tertutup, peserta sudah mengumpulkan, dan koreksi lengkap. Jawaban/nilai sumber tetap tersedia.
+
+Konflik koreksi menggunakan `GRADE_CONFLICT`, konflik paket `BANK_CONFLICT`, dan konflik master `STUDENT_CONFLICT` dengan status 409. Klien mempertahankan draft saat konflik dan meminta versi terbaru untuk rekonsiliasi. Konflik paket menolak simpan tanpa mengubah sesi lama. Nilai manual mengikuti bobot maksimum per soal sampai 100; publikasi tetap memerlukan koreksi lengkap.
+
+### Jadwal dan konkurensi
+
+- `exam_sessions.scheduled_at` berisi batas awal masuk/mulai berupa epoch milidetik, atau `NULL` untuk perilaku tanpa jadwal.
+- Join memverifikasi kredensial terlebih dahulu. Sebelum jadwal, kredensial benar menghasilkan HTTP 409 `SESSION_NOT_STARTED` dengan `detail.scheduledAt` dan `detail.serverNow`; kredensial salah tetap menghasilkan 401 tanpa metadata jadwal.
+- `POST /attempts/start` mengunci sesi dan memeriksa waktu server, termasuk untuk cookie siswa yang sudah ada. Login sesi tertutup tetap dapat dipakai untuk mengambil bukti pengumpulan.
+- Login guru individual mengunci akun sampai penerbitan sesi selesai. Perubahan akun/sandi diserialkan sebelum autentikasi agar pencabutan sesi tidak terlewati login paralel dan tidak terjadi deadlock upgrade lock.
+- Pelanggaran constraint SQL dipetakan setelah rollback: `23505` menjadi 409 `DUPLICATE`, `23503` menjadi 400 `INVALID_REFERENCE`. SQL, hash, dan detail internal database tidak dikirim ke klien.

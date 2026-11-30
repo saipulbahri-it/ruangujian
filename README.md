@@ -1,97 +1,208 @@
 # Ruang Ujian
 
-Platform ujian sekolah dengan frontend Next.js/Tailwind untuk Cloudflare Pages dan backend Supabase Edge Functions/PostgreSQL. Proyek Pages `ruang-ujian-sd` terhubung ke GitHub: produksi `https://ruang-ujian-sd.pages.dev` (branch `main`), preview `https://staging.ruang-ujian-sd.pages.dev` (branch `staging`). Hostname `ruang-ujian.pages.dev` dipakai pihak lain. Keduanya memakai Supabase project `hyegkcsezfiawhudctor`.
+Ruang Ujian adalah platform ujian digital mobile-first untuk sekolah dasar.
+Proyek ini menyediakan alur login peserta, pengerjaan ujian, monitoring guru,
+koreksi jawaban, rekap nilai, serta ekspor laporan.
 
-## Alur ujian nyata
+> Status: MVP dan modul guru sudah dideploy. Persetujuan pilot produksi,
+> uji kapasitas, dan latihan restore backup masih menjadi gate rilis.
 
-- `/`: peserta masuk dengan kode sesi, nomor peserta, dan PIN individual dari guru.
-- `/ujian`: konfirmasi identitas, pengerjaan satu soal per layar, jawaban lokal dan sinkronisasi server, tinjau, lalu bukti pengumpulan.
-- `/guru`: login guru, tinjau soal/kunci, buat roster dan sesi, unduh kartu akses, buka/tutup sesi, monitoring, koreksi dan publikasi nilai.
+## Fitur utama
 
-Paket asli Pancasila IV-A 2026/2027 berisi 40 soal (30 PG, 5 isian, 5 uraian) dan empat gambar soal. Kunci disimpan di server terpisah dari payload siswa. Durasi awal 90 menit dapat diatur guru saat membuat sesi. Alur sudah diuji dengan PostgreSQL lokal dan diverifikasi di Supabase produksi untuk health, login guru, daftar soal, serta gambar. Ujian peserta lengkap masih menunggu roster dan persetujuan guru.
+### Peserta
 
-## URL dan akses login
+- Masuk menggunakan kode sesi, nomor peserta, dan PIN individu.
+- Mengerjakan soal satu demi satu atau melalui navigasi soal.
+- Menyimpan jawaban lokal dengan sinkronisasi ke server.
+- Melanjutkan setelah refresh atau pemutusan koneksi.
+- Meninjau jawaban sebelum pengumpulan final.
+- Melihat bukti pengumpulan setelah server menerima jawaban.
 
-| Profil       | Halaman peserta                             | Halaman guru                                    | Kata sandi guru                   |
-| ------------ | ------------------------------------------- | ----------------------------------------------- | --------------------------------- |
-| `production` | `https://ruang-ujian-sd.pages.dev/`         | `https://ruang-ujian-sd.pages.dev/guru`         | `.private/teacher-production.txt` |
-| `preview`    | `https://staging.ruang-ujian-sd.pages.dev/` | `https://staging.ruang-ujian-sd.pages.dev/guru` | `.private/teacher-production.txt` |
-| `local`      | `http://localhost:3000/`                    | `http://localhost:3000/guru`                    | `.private/teacher-local.txt`      |
-| `qa`         | `http://127.0.0.1:8788/`                    | `http://127.0.0.1:8788/guru`                    | `.private/teacher-qa.txt`         |
+### Guru
 
-Production dan Preview memakai database serta `app_config` yang sama, sehingga kata sandi guru produksi berlaku untuk keduanya. File kata sandi berada di `.private/` dan sengaja tidak masuk Git; jangan menyalin nilainya ke README, log, atau tiket. Untuk peserta, buka halaman peserta lalu masukkan **kode sesi**, **nomor peserta**, dan **PIN individual** dari kartu akses yang diunduh guru di `/guru`. Sesi produksi belum berisi roster asli; jangan memakai kode sesi uji `18E09B20` untuk ujian nyata.
+- Mengelola master kelas dan peserta.
+- Membuat, mengarsipkan, dan melihat versi bank soal.
+- Membuat sesi ujian dan kartu akses peserta.
+- Membuka, menutup, menduplikasi, atau membuat sesi remedial.
+- Memantau progres peserta dan status pengumpulan.
+- Mengoreksi jawaban tertulis dengan skor dan catatan.
+- Melihat rekap nilai serta mengunduh Excel dan PDF.
+- Mengelola akun guru, penugasan kelas/mapel, dan riwayat tindakan.
 
-## Pengembangan
+## Stack teknologi
 
-Gunakan Node.js 22+, npm, serta PostgreSQL pada `127.0.0.1:55436`. Tiga profil lingkungan tidak saling memakai file atau database:
+| Bagian | Teknologi |
+| --- | --- |
+| Frontend | Next.js 16, React 19, TypeScript |
+| Styling | Tailwind CSS |
+| Komponen UI | Base UI dan komponen bergaya shadcn/ui |
+| Backend | TypeScript API handler |
+| Database | PostgreSQL |
+| Pengujian | Playwright dan axe-core |
+| Frontend hosting | Cloudflare Pages |
+| Package manager | npm |
 
-| Profil                 | Frontend                                    | Backend lokal                             | Database                        | Origin                             |
-| ---------------------- | ------------------------------------------- | ----------------------------------------- | ------------------------------- | ---------------------------------- |
-| `local`                | `.env.local`                                | `.private/local.vars` (`:8790`)           | `ruang_ujian_local`             | `http://localhost:3000`            |
-| `qa` (testing/demo/QA) | `NEXT_PUBLIC_APP_MODE=demo` dari Playwright | `.private/qa.vars` (`:8791`)              | `ruang_ujian_qa`                | `http://127.0.0.1:8788`            |
-| `production`           | secret Cloudflare Pages                     | `.private/production.vars` → `app_config` | Supabase `hyegkcsezfiawhudctor` | `https://ruang-ujian-sd.pages.dev` |
+## Struktur proyek
 
-File `.dev.vars` hanya kompatibilitas lama untuk Wrangler dan tidak berisi URL database. `SUPABASE_DB_URL` produksi hanya ada sebagai secret Supabase Edge, bukan di file mana pun dalam repo.
+```text
+.
+├── src/               Aplikasi Next.js, komponen, dan utilitas
+├── server/            Handler API, autentikasi, dan akses database
+├── scripts/           Import data, setup akun, dan migrasi
+├── supabase/          Migrasi PostgreSQL
+├── tests/             Pengujian demo, live, guru, dan modul
+├── bank-soal/         Dokumen soal sumber (tidak dilacak Git)
+├── docs/              PRD, arsitektur, API, dan rencana pengembangan
+└── public/            Aset statis dan font
+```
 
-Siapkan lingkungan:
+## Persyaratan
+
+- Node.js 22 atau lebih baru
+- npm
+- PostgreSQL
+- Google Chrome untuk Playwright
+- Python 3 bila menggunakan importer soal `.docx`
+
+## Menjalankan secara lokal
+
+1. Instal dependensi:
 
 ```sh
 npm ci
-npm run import:exam
+```
+
+2. Siapkan profil lokal dan database PostgreSQL lokal sebelum migrasi:
+
+```sh
 npm run setup:access
-npm run setup:access:qa
+```
+
+Konfigurasi dibuat di `.private/local.vars`. Jangan menyalin nilai rahasianya
+ke Git atau log.
+
+3. Jalankan migrasi dan backend:
+
+```sh
+npm run migrate:local
 npm run dev:api
 ```
 
-Importer membutuhkan dua dokumen asli di `bank-soal/sd/`, yang sengaja tidak masuk Git. Data hasil impor, kata sandi guru, dan file `.vars` disimpan di `.private/`, juga diabaikan Git. Kedua database lokal diinisialisasi dari `server/schema.sql` dan `.private/import/catalog.sql`. `assertSafeDatabaseUrl` menolak target produksi, host Supabase, dan database selain `ruang_ujian_local`/`ruang_ujian_qa`.
-
-Untuk pengembangan lokal dengan Pages di port 3000:
+4. Pada terminal lain, jalankan frontend:
 
 ```sh
-npm run dev:api
 npm run dev
 ```
 
-Untuk menyerupai Pages pada profil QA:
+Buka:
 
-```sh
-npm run dev:api:qa
-npm run build
-npm start -- --binding SUPABASE_API_URL=http://127.0.0.1:8791
-```
+- Peserta: `http://localhost:3000/`
+- Guru: `http://localhost:3000/guru`
 
-Buka `http://127.0.0.1:8788`. Akses guru lokal ada di `.private/teacher-local.txt`, QA di `.private/teacher-qa.txt`, produksi di `.private/teacher-production.txt`. Jangan memakai kredensial satu profil untuk profil lain. Untuk origin selain default, set `LOCAL_APP_ORIGIN` saat menjalankan `dev:api`.
+## Profil lingkungan
 
-`npm run dev:demo` memakai `NEXT_PUBLIC_APP_MODE=demo`; data demo hanya tersimpan di browser dan tidak mengirim ke server. Mode produksi tidak merilis halaman demo.
+| Profil | Frontend | Backend | Database |
+| --- | --- | --- | --- |
+| Local | `http://localhost:3000` | Port 8790 | `ruang_ujian_local` |
+| QA | `http://127.0.0.1:8788` | Port 8791 | `ruang_ujian_qa` |
+| Demo | `https://demo.ruang-ujian-sd.pages.dev` | Edge Function demo | Supabase terpisah dari produksi |
+| Production / staging / dev | Cloudflare Pages | Edge Function produksi | Database Supabase bersama |
 
-## Pemeriksaan
+File `.private/`, `.local/`, kata sandi, konfigurasi database, dan berkas
+`.vars` tidak dilacak Git. Jangan menulis kredensial ke source code, README,
+log, atau dokumentasi.
+
+## Build dan pemeriksaan
 
 ```sh
 npm run lint
 npm run typecheck
 npm run build
-npm run test:live
-npm test
 ```
 
-`test:live` memakai profil `qa` dan menjalankan tujuh skenario API/browser/PostgreSQL melalui port 8788 dan backend lokal 8791 dengan database `ruang_ujian_qa`. Port 8790 hanya untuk profil `local`. `npm test` menjalankan 15 regresi demo pada port 3100 dengan profil `qa`. Playwright memakai Google Chrome lokal. Bukti gambar berada di `.local/qa-live/` dan `.local/qa/`; trace kegagalan berada di `test-results/`. Jangan menjalankan build dan dev/test Next.js secara bersamaan karena keduanya memakai `.next/`.
+### Pengujian
 
-## Deployment dan batas saat ini
+```sh
+npm test
+npm run test:live
+npm run test:teacher
+npm run test:modules
+npm run test:modules:browser
+```
 
-Ikuti [checklist rilis](docs/RELEASE_CHECKLIST.md). Migrasi PostgreSQL berada di `supabase/migrations/`; backend produksi membaca `SUPABASE_DB_URL` yang disediakan Supabase Edge. Config autentikasi aplikasi berada di skema privat `ruang_ujian.app_config`, disiapkan dari `.private/production.vars` yang tidak memuat URL database. Pages hanya memerlukan URL backend pada binding `SUPABASE_API_URL`; kredensial database tidak pernah masuk frontend.
+| Perintah | Lingkup |
+| --- | --- |
+| `npm test` | Regresi aplikasi dalam mode demo |
+| `npm run test:live` | Alur ujian API dan browser pada database QA |
+| `npm run test:teacher` | Workspace dan interaksi guru |
+| `npm run test:modules` | API, database, Excel, dan PDF |
+| `npm run test:modules:browser` | Browser pada modul guru dengan API QA |
 
-Tersedia koreksi PG server, koreksi tertulis manual, publikasi dan ekspor arsip JSON. Excel/PDF, remedial, isolasi multi-sekolah, Supabase Auth untuk akun guru individual, pemulihan backup teruji, dan uji kapasitas produksi masih merupakan pekerjaan berikutnya. Login guru awal memakai satu akun pengelola yang dilindungi password; akses siswa memakai roster dan PIN individual.
+Hasil Playwright disimpan di `test-results/`. Bukti lokal dan hasil pemeriksaan
+tambahan disimpan di `.local/`, yang tidak dilacak Git.
+
+Untuk menjaga roster QA sehari-hari, pengujian dapat diarahkan ke instance
+PostgreSQL sementara melalui `TEST_DATABASE_URL`. Nama database tetap harus
+`ruang_ujian_qa`, dengan guard yang menolak target produksi. Backend API profil
+QA mengikuti override ini. Pada suite live, gunakan `LIVE_TEST_API_PORT` bila
+port 8791 sudah dipakai; server yang sudah berjalan tidak dipakai ulang.
+
+`scripts/reseed-real-exam.ts` adalah operasi pemeliharaan destruktif, **bukan
+perintah pengujian**. Operasi ini memerlukan backup dan konfirmasi target;
+jangan menjalankannya untuk menyiapkan fixture pengujian.
+
+## Deployment
+
+Migrasi PostgreSQL berada di `supabase/migrations/`. Sebelum rilis, lakukan
+urutan berikut:
+
+1. Buat dan verifikasi backup database.
+2. Terapkan migrasi pada lingkungan target.
+3. Deploy perubahan backend.
+4. Deploy frontend Cloudflare Pages.
+5. Uji login guru, monitoring, koreksi, dan satu alur peserta.
+
+Frontend saja tidak cukup untuk fitur backend baru. Perubahan migrasi dan
+backend harus diterapkan sebelum fitur modul guru dibuka ke produksi.
+
+Lihat [checklist rilis](docs/RELEASE_CHECKLIST.md) untuk daftar verifikasi
+dan batas penerimaan rilis.
+
+## Status saat ini
+
+- Backend dan database lokal/QA tersedia untuk pengujian.
+- Alur peserta, koreksi, rekap, dan modul guru telah memiliki pengujian lokal/QA.
+- Migrasi dan deployment produksi/demo sudah dilakukan; lihat checklist
+  untuk riwayat dan status gate yang masih terbuka.
+- Frontend dan backend produksi belum dianggap siap untuk pilot kelas.
+- Pengujian perangkat fisik, pembaca layar, beban serentak, backup/restore,
+  dan pilot dengan siswa asli masih diperlukan.
+- Multi-sekolah, Supabase Auth, integrasi e-Rapor, dan fitur AI belum menjadi
+  bagian implementasi MVP saat ini.
+
+Rincian penerimaan dan bukti pengujian tersedia di:
+
+- [Panduan modul guru](docs/TEACHER_MODULE_GUIDE.md)
+- [Rencana dan bukti modul guru](docs/TEACHER_MODULE_PLAN.md)
+- [Checklist UI/UX](docs/UI_UX_CHECKLIST.md)
 
 ## Dokumentasi
 
-- [PRD](docs/PRD.md)
+- [Product Requirements Document](docs/PRD.md)
 - [Arsitektur](docs/ARCHITECTURE.md)
 - [Skema database](docs/DATABASE_SCHEMA.md)
-- [UI/UX](docs/UI_UX_GUIDELINES.md)
 - [Spesifikasi API](docs/API_SPECIFICATION.md)
-- [Roadmap](docs/DEVELOPMENT_ROADMAP.md)
-- [Task plan](docs/TASKS.md)
-- [Checklist UI/UX Tailwind](docs/UI_UX_CHECKLIST.md)
+- [Panduan UI/UX](docs/UI_UX_GUIDELINES.md)
+- [Roadmap pengembangan](docs/DEVELOPMENT_ROADMAP.md)
+- [Daftar tugas](docs/TASKS.md)
 - [Checklist rilis](docs/RELEASE_CHECKLIST.md)
 
-Dokumen rancangan awal tetap menjadi acuan pengembangan; implementasi iterasi ujian nyata memiliki cakupan yang dijelaskan dalam checklist rilis. Paket Word/PDF dan prototipe historis berada di branch `docs/prd`.
+Catatan akses operator di `docs/AKSES.md` bersifat lokal dan diabaikan Git.
+
+## Kontribusi
+
+1. Buat branch dari `main`.
+2. Pastikan perubahan mencakup pengujian yang sesuai.
+3. Jalankan lint, typecheck, dan build sebelum membuat pull request.
+4. Jangan mengirim dokumen soal asli, kunci jawaban, kredensial, data siswa,
+   file `.env`, atau hasil Playwright.

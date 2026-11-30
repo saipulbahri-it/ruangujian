@@ -21,7 +21,10 @@ async function setup(request: APIRequestContext, count = 2) {
   await teacherLogin(request);
   const e = await request.get("/api/teacher/exams");
   expect(e.status()).toBe(200);
-  const [exam] = await e.json();
+  const exam = (await e.json()).find(
+    (item: { questionCount: number }) => item.questionCount === 40,
+  );
+  expect(exam, "Paket 40 soal asli tersedia di QA").toBeTruthy();
   const r = await post(request, "/teacher/sessions", {
     examId: exam.id,
     duration: 90,
@@ -225,13 +228,13 @@ test("API nyata: auth, batas peserta, snapshot, revisi, retry submit, koreksi da
     { headers: { Origin: origin } },
   );
   expect(deleted.status(), await deleted.text()).toBe(200);
-  expect((await request.get("/api/teacher/sessions")).json()).resolves.not.toEqual(
+  expect(
+    (await request.get("/api/teacher/sessions")).json(),
+  ).resolves.not.toEqual(
     expect.arrayContaining([expect.objectContaining({ id: session.id })]),
   );
   expect(
-    (
-      await join(s1, session.credentials[0].pin, "01", "11111111")
-    ).status(),
+    (await join(s1, session.credentials[0].pin, "01", "11111111")).status(),
   ).toBe(401);
   await s1.dispose();
   await s2.dispose();
@@ -464,11 +467,19 @@ test("guru browser: login, tinjau kunci terlindung, buat sesi, akses dan monitor
   await page
     .getByRole("button", { name: "Masuk sebagai guru", exact: true })
     .click();
+  await page.getByRole("tab", { name: "Paket soal", exact: true }).click();
   await page
+    .getByRole("listitem")
+    .filter({
+      has: page.getByRole("heading", {
+        name: "SAS Ganjil Pendidikan Pancasila IV-A 2026/2027",
+        exact: true,
+      }),
+    })
     .getByRole("button", { name: "Tinjau paket soal", exact: true })
     .click();
   await expect(page.getByRole("dialog")).toContainText("40.");
-  await page.getByRole("button", { name: "Tutup dialog", exact: true }).click();
+  await page.keyboard.press("Escape");
   await page
     .getByRole("button", { name: "Buat sesi ujian", exact: true })
     .click();
@@ -481,7 +492,8 @@ test("guru browser: login, tinjau kunci terlindung, buat sesi, akses dan monitor
   await expect(page.getByRole("dialog")).toContainText(
     "Simpan kartu akses peserta",
   );
-  await page.getByRole("button", { name: "Tutup dialog", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "Pengaturan sesi", exact: true }).click();
   await page.getByRole("button", { name: "Buka sesi", exact: true }).click();
   await page.getByRole("button", { name: "Lanjutkan", exact: true }).click();
   await expect(page.getByText(/Sedang dibuka/)).toBeVisible();

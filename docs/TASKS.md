@@ -32,14 +32,14 @@ Rincian hasil dan gerbang produksi: [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)
 
 ## Iterasi berikutnya — belum selesai
 
-Redesign berdasarkan audit UI/UX mengikuti [UI_UX_REDESIGN_PLAN.md](UI_UX_REDESIGN_PLAN.md): UX-01–UX-12, dengan prioritas, dependensi, serta kriteria penerimaan untuk alur siswa, monitoring, dan koreksi guru. UX-03 dan redesign login guru sudah diverifikasi lokal; task lain tetap terbuka sesuai status pada plan.
+Redesign berdasarkan audit UI/UX mengikuti [UI_UX_REDESIGN_PLAN.md](UI_UX_REDESIGN_PLAN.md): UX-01–UX-12, dengan prioritas, dependensi, serta kriteria penerimaan untuk alur siswa, monitoring, dan koreksi guru. UX-03, UX-08, dan redesign login guru sudah diverifikasi lokal. UX-10 kini memiliki halaman koreksi tersendiri, perlindungan draft dan rekonsiliasi konflik; penerimaan modul server dicatat di [TEACHER_MODULE_PLAN.md](TEACHER_MODULE_PLAN.md). Adopsi komponen dan batas verifikasi dicatat di [SHADCN_UI.md](SHADCN_UI.md).
 
-- [ ] T09 — Supabase development: migrasi skema, Auth guru/admin, RLS, dan pengujian batas sekolah/penugasan.
-- [ ] T10 — Data akademik dan roster peserta dengan akses individual yang diverifikasi server.
-- [ ] T11 — API ujian, snapshot server, kunci terpisah, timer server, dan submit atomik/idempoten.
-- [ ] T12 — IndexedDB, antrean sinkronisasi, konflik revisi, dan kebijakan offline terlambat.
-- [ ] T13 — Monitoring server, remedial, koreksi manual/PG server, dan publikasi hasil.
-- [ ] T14 — Excel/PDF, audit, retensi, pemulihan backup, uji beban, dan pilot guru.
+- [ ] T09 — Supabase Auth dan akses multi-sekolah dengan RLS yang diuji lintas sekolah.
+- [ ] T10 — Roster produksi dan alur administrasi akademik lintas kelas/mapel.
+- [ ] T11 — Penelaahan ulang IndexedDB/PWA dan kebijakan sinkronisasi/offline produksi.
+- [ ] T12 — Monitoring realtime dan indikator aktivitas yang didukung bukti server.
+- [ ] T13 — Retensi, penghapusan, pemulihan backup dan audit operasional.
+- [ ] T14 — Uji beban, recovery, perangkat fisik, pilot guru/siswa dan persetujuan rilis.
 
 ## Arah desain sebelum implementasi
 
@@ -50,3 +50,8 @@ Palet mengikuti PRD: primary `#174538`, secondary `#367D66`, accent `#DBF18F`, b
 Desktop: sidebar → header ringkas → pengantar dan aksi → ringkasan horizontal → daftar ujian dan panel panduan. Mobile: header → tiga tujuan navigasi dengan ikon di atas label → konten satu kolom. Navigasi dapat bergulir di dalam wadah saat pembesaran teks memerlukannya. Teks rata kiri, angka tabular pada durasi/progres. ENERGY 1, RHYTHM 2, MOTION 1; tanpa animasi otomatis. Identitas berasal dari bingkai hijau dan bentuk lembar jawaban pada logo, dengan angka nomor soal yang punya fungsi navigasi.
 
 Tinjauan arah: daftar ujian dan bank soal lebih tepat daripada hero, statistik peserta fiktif, atau kartu fitur. Ringkasan harus berasal dari data yang tersedia. Tema terang mengikuti PRD; tidak ada kebutuhan tema gelap pada iterasi ini.
+
+
+## Implementasi delapan modul guru
+
+Rencana G01–G10 dan bukti: [TEACHER_MODULE_PLAN.md](TEACHER_MODULE_PLAN.md). Panduan: [TEACHER_MODULE_GUIDE.md](TEACHER_MODULE_GUIDE.md). Bank soal server, master siswa/Excel, sesi/arsip, koreksi, laporan Excel/PDF, akun/penugasan/audit dan remedial sudah diimplementasikan lokal/QA. Daftar roadmap T09–T14 di atas mencakup pekerjaan lebih luas (multisekolah, Supabase Auth, retensi, backup, beban, pilot); tidak otomatis dianggap selesai oleh implementasi satu sekolah ini. Produksi belum diperbarui.

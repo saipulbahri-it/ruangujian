@@ -18,6 +18,11 @@ supabase/.branches/
 .dev.vars
 .dev.vars.*
 bank-soal/
+docs/AKSES.md
+*.xlsx
+*.xls
+*.xlsm
+*.csv
 
 # Dependensi dan hasil build (Next.js/Node)
 node_modules/

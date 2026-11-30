@@ -3,7 +3,10 @@ import { readFile } from "node:fs/promises";
 import postgres from "postgres";
 import { Database } from "../server/database.ts";
 import { handle } from "../server/api.ts";
-import { assertSafeDatabaseUrl } from "./test-database.ts";
+import {
+  assertSafeDatabaseUrl,
+  resolveTestDatabaseUrl,
+} from "./test-database.ts";
 
 const profile = process.env.RUANG_UJIAN_ENV ?? "local";
 if (profile !== "local" && profile !== "qa")
@@ -18,22 +21,30 @@ const config = Object.fromEntries(
       return [line.slice(0, at), line.slice(at + 1)];
     }),
 );
-const connection = postgres(
-  assertSafeDatabaseUrl(config.DATABASE_URL, `${profile}.DATABASE_URL`),
-  {
-    prepare: false,
-    max: 5,
-    connection: { search_path: "ruang_ujian" },
-    types: {
-      bigint: {
-        to: 20,
-        from: [20],
-        serialize: (value: unknown) => String(value),
-        parse: Number,
-      },
+// Test suites may use an isolated PostgreSQL instance without changing .vars
+// or touching the persistent local/QA roster.
+const databaseUrl =
+  profile === "qa" && process.env.TEST_DATABASE_URL
+    ? resolveTestDatabaseUrl()
+    : assertSafeDatabaseUrl(config.DATABASE_URL, `${profile}.DATABASE_URL`);
+if (
+  decodeURIComponent(new URL(databaseUrl).pathname.slice(1)) !==
+  `ruang_ujian_${profile}`
+)
+  throw new Error("Profil API tidak cocok dengan nama database.");
+const connection = postgres(databaseUrl, {
+  prepare: false,
+  max: 5,
+  connection: { search_path: "ruang_ujian" },
+  types: {
+    bigint: {
+      to: 20,
+      from: [20],
+      serialize: (value: unknown) => String(value),
+      parse: Number,
     },
   },
-);
+});
 const env = {
   DB: new Database(connection, connection),
   APP_ORIGIN: process.env.LOCAL_APP_ORIGIN ?? config.APP_ORIGIN,

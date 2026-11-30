@@ -25,6 +25,7 @@ export type LiveSession = {
   code: string;
   status: "draft" | "open" | "closed";
   duration_minutes: number;
+  scheduled_at: number | null;
   title: string;
   classroom: string;
   published: number;
