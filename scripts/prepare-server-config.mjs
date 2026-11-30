@@ -22,7 +22,7 @@ if (
 await mkdir(".private/import", { recursive: true });
 await writeFile(
   ".private/import/app-config.sql",
-  `INSERT INTO ruang_ujian.app_config (id,auth_secret,teacher_password_hash,app_origin) VALUES (true,${q(config.AUTH_SECRET)},${q(config.TEACHER_PASSWORD_HASH)},${q(config.APP_ORIGIN)}) ON CONFLICT(id) DO NOTHING;\n`,
+  `INSERT INTO ruang_ujian.app_config (id,auth_secret,teacher_password_hash,app_origin) VALUES (true,${q(config.AUTH_SECRET)},${q(config.TEACHER_PASSWORD_HASH)},${q(config.APP_ORIGIN)}) ON CONFLICT(id) DO UPDATE SET auth_secret=EXCLUDED.auth_secret, teacher_password_hash=EXCLUDED.teacher_password_hash, app_origin=EXCLUDED.app_origin;\n`,
   { mode: 0o600 },
 );
 console.log("SQL konfigurasi privat siap. Nilai rahasia tidak ditampilkan.");

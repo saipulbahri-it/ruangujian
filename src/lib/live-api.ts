@@ -13,9 +13,10 @@ export async function liveApi<T>(
   path: string,
   data?: unknown,
   signal?: AbortSignal,
+  method?: "GET" | "POST" | "DELETE",
 ): Promise<T> {
   const response = await fetch(`/api${path}`, {
-    method: data === undefined ? "GET" : "POST",
+    method: method ?? (data === undefined ? "GET" : "POST"),
     credentials: "same-origin",
     cache: "no-store",
     signal: signal

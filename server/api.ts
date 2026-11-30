@@ -766,7 +766,7 @@ async function route(request: Request, env: Env): Promise<Response> {
         return json({ id: sessionId, code: sessionCode, credentials }, 201);
       }
       const sessionMatch = path.match(
-        /^\/api\/teacher\/sessions\/([a-f0-9-]+)(?:\/(status|participants|publish|unpublish|export))?$/,
+        /^\/api\/teacher\/sessions\/([a-f0-9-]+)(?:\/(status|participants|publish|unpublish|export|delete))?$/,
       );
       if (sessionMatch) {
         const id = uid.parse(sessionMatch[1]);
@@ -777,6 +777,34 @@ async function route(request: Request, env: Env): Promise<Response> {
           id,
         ).first<{ id: string; status: string; published: number }>();
         if (!s) throw new ApiError(404, "NOT_FOUND", "Sesi tidak ditemukan.");
+        if (method === "DELETE" && action === "delete") {
+          if (s.status === "open")
+            throw bad("Tutup sesi sebelum menghapus.");
+          if (s.published)
+            throw bad("Tarik publikasi hasil sebelum menghapus sesi.");
+          await stmt(
+            env,
+            "DELETE FROM ruang_ujian.auth_sessions WHERE participant_id IN (SELECT id FROM ruang_ujian.participants WHERE session_id=?)",
+            id,
+          ).run();
+          await stmt(
+            env,
+            "DELETE FROM ruang_ujian.attempts WHERE session_id=?",
+            id,
+          ).run();
+          await stmt(
+            env,
+            "DELETE FROM ruang_ujian.participants WHERE session_id=?",
+            id,
+          ).run();
+          await stmt(
+            env,
+            "DELETE FROM ruang_ujian.exam_sessions WHERE id=?",
+            id,
+          ).run();
+          await audit(env, "session.deleted", id);
+          return json({ ok: true });
+        }
         if (method === "POST" && action === "status") {
           const data = z
             .object({ status: z.enum(["open", "closed"]) })

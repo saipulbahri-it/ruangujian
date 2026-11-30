@@ -64,9 +64,10 @@ test("API nyata: auth, batas peserta, snapshot, revisi, retry submit, koreksi da
     client: APIRequestContext,
     pin: string,
     participantCode: string,
+    code = session.code,
   ) =>
     post(client, "/exam/join", {
-      sessionCode: session.code,
+      sessionCode: code,
       participantCode,
       pin,
     });
@@ -195,6 +196,11 @@ test("API nyata: auth, batas peserta, snapshot, revisi, retry submit, koreksi da
     {},
   );
   expect(publish.status(), await publish.text()).toBe(200);
+  const publishedDelete = await request.delete(
+    `/api/teacher/sessions/${session.id}/delete`,
+    { headers: { Origin: origin } },
+  );
+  expect(publishedDelete.status(), await publishedDelete.text()).toBe(400);
   const result = await s1.get(`/api/attempts/${attempt.id}`);
   expect((await result.json()).result.score).toBe(1);
   const exported = await request.get(
@@ -209,6 +215,24 @@ test("API nyata: auth, batas peserta, snapshot, revisi, retry submit, koreksi da
       })
     ).status(),
   ).toBe(400);
+  expect(
+    (
+      await post(request, `/teacher/sessions/${session.id}/unpublish`, {})
+    ).status(),
+  ).toBe(200);
+  const deleted = await request.delete(
+    `/api/teacher/sessions/${session.id}/delete`,
+    { headers: { Origin: origin } },
+  );
+  expect(deleted.status(), await deleted.text()).toBe(200);
+  expect((await request.get("/api/teacher/sessions")).json()).resolves.not.toEqual(
+    expect.arrayContaining([expect.objectContaining({ id: session.id })]),
+  );
+  expect(
+    (
+      await join(s1, session.credentials[0].pin, "01", "11111111")
+    ).status(),
+  ).toBe(401);
   await s1.dispose();
   await s2.dispose();
   expect(exam.questionCount).toBe(40);
@@ -360,6 +384,11 @@ test("CSRF, submit bersamaan, batas waktu dan pencabutan PIN", async ({
   await post(request, `/teacher/sessions/${session.id}/status`, {
     status: "open",
   });
+  const openDelete = await request.delete(
+    `/api/teacher/sessions/${session.id}/delete`,
+    { headers: { Origin: origin } },
+  );
+  expect(openDelete.status(), await openDelete.text()).toBe(400);
   const student = await playwright.request.newContext({ baseURL: origin });
   await post(student, "/exam/join", {
     sessionCode: session.code,
