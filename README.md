@@ -16,7 +16,7 @@ Gunakan Node.js 22+, npm, serta PostgreSQL pada `127.0.0.1:55436`. Tiga profil l
 
 | Profil                 | Frontend                                    | Backend lokal                             | Database                        | Origin                             |
 | ---------------------- | ------------------------------------------- | ----------------------------------------- | ------------------------------- | ---------------------------------- |
-| `local`                | `.env.local`                                | `.private/local.vars`                     | `ruang_ujian_local`             | `http://127.0.0.1:3000`            |
+| `local`                | `.env.local`                                | `.private/local.vars`                     | `ruang_ujian_local`             | `http://localhost:3000`            |
 | `qa` (testing/demo/QA) | `NEXT_PUBLIC_APP_MODE=demo` dari Playwright | `.private/qa.vars`                        | `ruang_ujian_qa`                | `http://127.0.0.1:8788`            |
 | `production`           | secret Cloudflare Pages                     | `.private/production.vars` → `app_config` | Supabase `hyegkcsezfiawhudctor` | `https://ruang-ujian-sd.pages.dev` |
 
