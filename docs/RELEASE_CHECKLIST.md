@@ -84,7 +84,7 @@ Profil `qa` memakai PostgreSQL 14 database `ruang_ujian_qa` pada port 55436, buk
 - [x] Login paralel tidak melewati reset/pencabutan akun; pelanggaran constraint dipetakan setelah rollback tanpa membocorkan SQL atau data privat.
 - [x] 97 pengujian lulus: 15 demo, 10 workspace guru, 60 modul, 7 live dan 5 browser modul. Pengujian database memakai instance sementara `127.0.0.1:55437/ruang_ujian_qa`, bukan database env berisi roster nyata.
 - [x] Lint, typecheck, build dan pemeriksaan diff/rahasia dilakukan sebelum commit; `docs/AKSES.md`, spreadsheet, kartu akses dan `.private/` tidak dimasukkan ke Git.
-- [ ] Perbaikan backend pascareview perlu deployment Edge Function terpisah; push branch hanya memicu build Pages.
+- [x] Perbaikan backend pascareview sudah dideploy terpisah ke Edge Function demo versi 7 dan produksi versi 4. Rilis sumber `a205fe2` serta hasil rollout semua env dicatat di [catatan deployment 1 Desember 2026](DEPLOYMENT_20261201.md); push branch sendiri tetap tidak men-deploy Edge.
 
 Sesi dimulai sebagai draft. PIN hanya tampil saat dibuat atau diganti, dan disimpan sebagai hash dalam database. Penggantian PIN mencabut sesi login peserta, tetapi mempertahankan jawaban. Finalisasi guru setelah sesi ditutup tidak memasukkan jawaban lokal yang belum diterima server. Arsip JSON, Excel/PDF, akun guru individual dan remedial telah diimplementasikan
 untuk verifikasi lokal/QA. Fitur-fitur tersebut belum menjadi syarat lulus rilis
