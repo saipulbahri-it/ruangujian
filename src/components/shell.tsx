@@ -17,8 +17,8 @@ export function Logo() {
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-lime text-forest">
         <Icon name="sheet" />
       </span>
-      <span className="text-xl">
-        ruang<span className="font-normal">ujian</span>
+      <span className="font-brand text-xl font-extrabold">
+        Ruang Ujian
         <span className="sr-only"> — Beranda</span>
       </span>
     </Link>

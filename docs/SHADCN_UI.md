@@ -6,6 +6,7 @@ Ruang guru dan halaman login memakai komponen resmi [shadcn/ui](https://ui.shadc
 
 - Base UI, style Maia, base color Mist, tema Emerald.
 - Inter Variable disajikan dari paket lokal; build tidak memerlukan unduhan font dari Google.
+- Judul “Ruang Ujian” pada login dan nama aplikasi di header memakai Outfit Variable berbobot 800: bentuk geometris membulat memberi identitas yang modern dan ramah untuk aplikasi sekolah. Font dimuat melalui `next/font/local` dari `public/fonts/Outfit-Variable.ttf`; lisensi OFL ada di `public/fonts/OFL-Outfit.txt`. Teks isi tetap memakai Inter Variable.
 - Ikon Lucide, radius medium, menu default dengan accent subtle.
 - Konfigurasi berada di `components.json`; komponen disimpan di `src/components/ui`.
 - Sumber diambil dari registry resmi `https://ui.shadcn.com/r/styles/base-maia/{komponen}.json`. Placeholder ikon diganti dengan Lucide dan utilitas `cn` memakai `clsx` serta `tailwind-merge`.

@@ -8,6 +8,22 @@ test("bukti visual desktop, mobile, dialog dan pembesaran teks", async ({
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto("/");
+    const brand = page.getByRole("link", { name: "Ruang Ujian — Beranda" });
+    await expect(brand).toBeVisible();
+    const brandText = brand.locator(".font-brand");
+    await expect(brandText).toHaveCSS("font-family", /outfit/i);
+    await expect(brandText).toHaveCSS("font-weight", "800");
+    await expect(page.locator("body")).toHaveCSS(
+      "font-family",
+      /Inter Variable/,
+    );
+    expect(
+      await brandText.evaluate(async (element) => {
+        const family = getComputedStyle(element).fontFamily.split(",")[0];
+        const faces = await document.fonts.load(`800 20px ${family}`);
+        return faces.some((face) => face.status === "loaded");
+      }),
+    ).toBe(true);
     await page.evaluate(() =>
       localStorage.removeItem("ruang-ujian:workspace:v1"),
     );

@@ -89,7 +89,7 @@ export function AuthShell({
         >
           <h1
             id="auth-identity-title"
-            className="font-sans text-4xl font-extrabold leading-tight tracking-[-0.045em] sm:text-5xl lg:text-[4.25rem]"
+            className="font-brand text-4xl font-extrabold leading-tight tracking-[-0.035em] sm:text-5xl lg:text-[4.25rem]"
           >
             <span className="text-white">Ruang</span>{" "}
             <span className="text-lime">Ujian</span>
