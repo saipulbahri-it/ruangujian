@@ -7,7 +7,9 @@ declare const Deno: {
   serve: (handler: (request: Request) => Promise<Response>) => void;
 };
 
-const connection = postgres(Deno.env.get("SUPABASE_DB_URL")!, {
+const connection = postgres(
+  Deno.env.get("SUPABASE_DB_URL") ?? Deno.env.get("RUANG_UJIAN_DB_URL")!,
+  {
   prepare: false,
   max: 1,
   idle_timeout: 20,
