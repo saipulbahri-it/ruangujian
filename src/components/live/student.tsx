@@ -3,11 +3,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Logo } from "../shell";
 import { Empty, Modal, Notice } from "../ui";
 import { Icon } from "../icon";
 import { downloadFile, liveApi, LiveApiError } from "@/lib/live-api";
 import type { LiveAttempt } from "@/lib/live-types";
+import { StudentExamSkeleton } from "./student-exam-skeleton";
+import { StudentSupportDialog } from "./student-support-dialog";
+import { isUpdateLocked, publishExamUpdateSafety, useExamUpdateSafety, type ExamUpdateSafety } from "../pwa/exam-update-safety";
+import { StudentOfflineRecovery, type RecoveredStudent } from "./student-offline-recovery";
+import {
+  copyStudentMedia, countStudentSnapshots, createStudentVault,
+  deleteStudentSnapshot, discardAllStudentSnapshots, hasAllStudentMedia, participantSnapshot,
+  studentMediaObjectUrls, studentMediaUrl, studentShellReady,
+  validateStudentDraft, writeStudentSnapshot,
+  type StudentDraft, type StudentSnapshot, type StudentVault,
+} from "@/lib/student-offline";
 
 type Identity = {
   id: string;
@@ -20,12 +30,7 @@ type Identity = {
   duration: number;
   questionCount: number;
 };
-type Draft = {
-  answers: Record<string, string>;
-  flagged: string[];
-  revision: number;
-  submissionKey: string;
-};
+type Draft = StudentDraft;
 const storageKey = (id: string) => `ruang-ujian:live:${id}`;
 const same = (
   a: Pick<Draft, "answers" | "flagged">,
@@ -44,52 +49,131 @@ const same = (
 
 export function LiveStudent() {
   const router = useRouter();
+  const [recovered, setRecovered] = useState<RecoveredStudent | null>(null);
+  const [safety, setSafety] = useState<ExamUpdateSafety>({ activeExam: true, unsentDrafts: true });
+  const reportSafety = useCallback((next: ExamUpdateSafety) => {
+    setSafety((previous) => previous.activeExam === next.activeExam &&
+      previous.unsentDrafts === next.unsentDrafts ? previous : next);
+  }, []);
+  const [logoutRequested, setLogoutRequested] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const generation = useRef(0);
+  const invalidateLoads = useCallback(() => { ++generation.current; }, []);
   const [identity, setIdentity] = useState<Identity | null>(null),
     [attempt, setAttempt] = useState<LiveAttempt | null>(null),
     [error, setError] = useState(""),
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false);
+  // Unknown recovery state must retain an update blocker, including across reload.
+  const { updateLocked } = useExamUpdateSafety(safety);
   const load = useCallback(async () => {
+    const current = ++generation.current;
+    setLoading(true);
+    setError("");
+    publishExamUpdateSafety({ activeExam: true, unsentDrafts: true });
+    reportSafety({ activeExam: true, unsentDrafts: true });
     try {
+      if (!navigator.onLine) throw new Error("Offline: sesi server belum dapat diverifikasi.");
       const result = await liveApi<{
         participant: Identity;
         attempt: LiveAttempt | null;
       }>("/student/me");
+      if (current !== generation.current) return;
       setIdentity(result.participant);
       setAttempt(result.attempt);
+      setRecovered(null);
+      if (!result.attempt) {
+        const snapshots = await countStudentSnapshots().catch(() => 1);
+        if (current === generation.current)
+          reportSafety({ activeExam: false, unsentDrafts: snapshots > 0 });
+      }
     } catch (e) {
+      if (current !== generation.current) return;
       setError(e instanceof Error ? e.message : "Data belum dimuat.");
     } finally {
-      setLoading(false);
+      if (current === generation.current) setLoading(false);
     }
-  }, []);
+  }, [reportSafety]);
   useEffect(() => {
     let cancelled = false;
-    liveApi<{ participant: Identity; attempt: LiveAttempt | null }>(
-      "/student/me",
-    )
-      .then((result) => {
-        if (cancelled) return;
-        setIdentity(result.participant);
-        setAttempt(result.attempt);
+    // Initial checking is already rendered; begin async I/O after the effect.
+    void Promise.resolve().then(() => { if (!cancelled) return load(); });
+    return () => { cancelled = true; invalidateLoads(); };
+  }, [load, invalidateLoads]);
+  useEffect(() => {
+    const invalidate = () => {
+      invalidateLoads();
+      // An active owner hides its screen but retains unsent draft memory.
+      if (!attempt) {
+        setIdentity(null);
         setLoading(false);
-      })
-      .catch((e) => {
-        if (cancelled) return;
-        setError(e instanceof Error ? e.message : "Data belum dimuat.");
-        setLoading(false);
-      });
-    return () => {
-      cancelled = true;
+        setError("Sesi peserta diakhiri dari tab lain. Periksa server lagi.");
+      }
     };
-  }, []);
+    const storage = (event: StorageEvent) => {
+      if (event.key === "ruang-ujian:student-logout") invalidate();
+    };
+    const channel = "BroadcastChannel" in window
+      ? new BroadcastChannel("ruang-ujian:student-session") : null;
+    if (channel) channel.onmessage = (event) => {
+      if (event.data === "logout") invalidate();
+    };
+    window.addEventListener("storage", storage);
+    return () => { channel?.close(); window.removeEventListener("storage", storage); };
+  }, [attempt, invalidateLoads]);
+  async function logout() {
+    setBusy(true);
+    let serverLoggedOut = false;
+    try {
+      await liveApi("/student/logout", {});
+      serverLoggedOut = true;
+      ++generation.current;
+      setIdentity(null);
+      setAttempt(null);
+      setRecovered(null);
+      try {
+        if ("BroadcastChannel" in window) {
+          const channel = new BroadcastChannel("ruang-ujian:student-session");
+          channel.postMessage("logout");
+          channel.close();
+        }
+        localStorage.setItem("ruang-ujian:student-logout", crypto.randomUUID());
+      } catch { /* Private-storage restrictions must not retain the UI identity. */ }
+      // A failed logout never claims the server cookie was revoked.
+      await discardAllStudentSnapshots();
+      if (attempt) localStorage.removeItem(storageKey(attempt.id));
+      publishExamUpdateSafety({ activeExam: false, unsentDrafts: false });
+      reportSafety({ activeExam: false, unsentDrafts: false });
+      router.push("/");
+      return true;
+    } catch (e) {
+      setError(serverLoggedOut
+        ? "Sesi server sudah keluar, tetapi salinan perangkat belum berhasil dibersihkan. Gunakan pemulihan untuk mengunduh/membuang salinan atau hapus data situs pada perangkat bersama."
+        : e instanceof Error ? e.message : "Belum keluar.");
+      return false;
+    } finally { setBusy(false); }
+  }
   async function start() {
+    if (isUpdateLocked()) return;
+    const currentGeneration = generation.current;
+    publishExamUpdateSafety({ activeExam: true, unsentDrafts: false });
+    reportSafety({ activeExam: true, unsentDrafts: false });
     setBusy(true);
     setError("");
     try {
-      setAttempt(await liveApi<LiveAttempt>("/attempts/start", {}));
+      if (await countStudentSnapshots() > 0)
+        throw new Error("Pulihkan/unduh lalu buang salinan perangkat sebelumnya sebelum memulai percobaan baru.");
+      const current = await liveApi<{ participant: Identity; attempt: LiveAttempt | null }>("/student/me");
+      if (currentGeneration !== generation.current) return;
+      if (current.participant.id !== identity?.id)
+        throw new Error("Identitas berubah. Periksa server lagi sebelum memulai; salinan peserta lain tidak dimuat.");
+      if (isUpdateLocked()) return;
+      const started = current.attempt ?? await liveApi<LiveAttempt>("/attempts/start", {});
+      if (currentGeneration === generation.current) setAttempt(started);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Ujian belum dapat dimulai.");
+      publishExamUpdateSafety({ activeExam: false, unsentDrafts: false });
+      reportSafety({ activeExam: false, unsentDrafts: false });
     } finally {
       setBusy(false);
     }
@@ -98,25 +182,10 @@ export function LiveStudent() {
     <div className="min-h-dvh">
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-7">
-          <Logo />
-          {identity && (
-            <button
-              className="btn btn-secondary"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  await liveApi("/student/logout", {});
-                  router.push("/");
-                } catch (e) {
-                  setError(e instanceof Error ? e.message : "Belum keluar.");
-                  setBusy(false);
-                }
-              }}
-            >
-              Keluar akun
-            </button>
-          )}
+          <span className="font-brand text-xl font-extrabold text-forest">Ruang Ujian</span>
+          <button className="btn btn-secondary" onClick={() => setHelpOpen(true)}>
+            Bantuan
+          </button>
         </div>
       </header>
       <main
@@ -124,11 +193,25 @@ export function LiveStudent() {
         className="mx-auto max-w-4xl px-4 py-7 sm:px-7 sm:py-10"
       >
         {loading ? (
-          <p role="status">Memeriksa identitas dan jawaban server…</p>
+          <StudentExamSkeleton />
+        ) : attempt ? (
+          <AttemptScreen key={`${attempt.id}:${recovered?.vault.locator ?? "server"}`}
+            initial={attempt} participantId={identity?.id ?? recovered!.snapshot.participantId}
+            recovered={recovered} initiallyVerified={!!identity}
+            updateLocked={updateLocked} onSafety={reportSafety}
+            logoutRequested={logoutRequested} onLogout={logout}
+            cancelLogout={() => setLogoutRequested(false)}
+            helpOpen={helpOpen} closeHelp={() => setHelpOpen(false)}
+            requestLogout={() => { setHelpOpen(false); setLogoutRequested(true); }}
+            onRecover={(value) => { if (!isUpdateLocked()) setRecovered(value); }}
+          />
         ) : !identity ? (
-          <Empty title="Masuk terlebih dahulu">
+          <>
+          <Empty title={error ? "Belum bisa membuka ujian" : "Ayo masuk dahulu"}>
             <p>
-              {error || "Gunakan kode sesi, nomor peserta, dan PIN dari guru."}
+              {error
+                ? "Coba lagi saat internet tersambung, atau panggil gurumu."
+                : "Siapkan kartu yang diberikan gurumu."}
             </p>
             <Link href="/" className="btn btn-primary mt-5">
               Masuk ujian
@@ -137,87 +220,88 @@ export function LiveStudent() {
               Coba lagi
             </button>
           </Empty>
-        ) : attempt ? (
-          <AttemptScreen key={attempt.id} initial={attempt} />
+          {helpOpen && <StudentSupportDialog onClose={() => setHelpOpen(false)}>
+          <StudentOfflineRecovery onRetry={() => void load()} onRecover={(value) => {
+            if (isUpdateLocked()) return;
+            setHelpOpen(false);
+            setRecovered(value);
+            setAttempt({
+              ...value.snapshot.attempt,
+              // A reload cannot trust wall-clock time. This estimate never grants
+              // extra server time; reconnect reanchors to the authoritative clock.
+              serverNow: value.snapshot.serverAnchor + Math.max(0, Date.now() - value.snapshot.savedAt),
+            });
+          }} />
+          </StudentSupportDialog>}
+          </>
         ) : (
           <section className="panel p-6 sm:p-9">
-            <p className="text-sm font-semibold text-leaf">
-              Konfirmasi peserta
-            </p>
-            <h1 className="mt-3 text-2xl font-bold">{identity.title}</h1>
-            <dl className="my-6 grid grid-cols-1 gap-4 border-y border-line py-5 sm:grid-cols-2">
-              <div>
-                <dt className="muted">Nama peserta</dt>
-                <dd className="mt-1 font-semibold">{identity.name}</dd>
-              </div>
-              <div>
-                <dt className="muted">Nomor / kelas</dt>
-                <dd className="mt-1 font-semibold">
-                  {identity.code} / {identity.classroom}
-                </dd>
-              </div>
-              <div>
-                <dt className="muted">Jumlah soal</dt>
-                <dd className="mt-1 font-semibold">
-                  {identity.questionCount} soal
-                </dd>
-              </div>
-              <div>
-                <dt className="muted">Durasi</dt>
-                <dd className="mt-1 font-semibold">
-                  {identity.duration} menit
-                </dd>
-              </div>
-            </dl>
-            <h2 className="font-semibold">Petunjuk pengerjaan</h2>
+            <p className="text-sm font-semibold text-leaf">Periksa namamu</p>
+            <h1 className="mt-3 break-words text-2xl font-bold">{identity.name}</h1>
+            <p className="mt-2 text-sm text-muted">Nomor {identity.code} · Kelas {identity.classroom}</p>
+            <p className="mt-5 font-semibold">{identity.title}</p>
+            <p className="mt-2 text-sm text-muted">{identity.questionCount} soal · {identity.duration} menit</p>
             <ul className="mt-3 list-disc space-y-3 pl-5 text-sm leading-relaxed text-muted">
               <li>
-                Periksa nama dan kelasmu. Jika tidak sesuai, keluar dan hubungi
-                guru.
+                Jika namanya salah, panggil gurumu.
               </li>
               <li>
-                Baca soal dengan teliti. Kamu boleh mengerjakan soal yang lebih
-                mudah terlebih dahulu.
+                Baca soal, lalu pilih atau tulis jawabanmu.
               </li>
               <li>
-                Jawaban disimpan di perangkat dan dikirim ke server secara
-                berkala. Periksa status penyimpanan.
-              </li>
-              <li>
-                Waktu dimulai saat menekan Mulai ujian. Memuat ulang halaman
-                tidak mengulang waktu.
-              </li>
-              <li>
-                Jika internet putus, jawaban di perangkat dipertahankan. Jawaban
-                harus diterima server sebelum waktu atau sesi berakhir.
-              </li>
-              <li>
-                Periksa semua jawaban sebelum mengumpulkan. Tunggu bukti
-                penerimaan dari server.
+                Jawabanmu disimpan otomatis.
               </li>
             </ul>
-            {error && <Notice>{error}</Notice>}
+            {error && <Notice>Belum bisa mulai. Coba lagi atau panggil gurumu.</Notice>}
             <button
               className="btn btn-primary mt-7"
-              disabled={busy || identity.status !== "open"}
+              disabled={busy || updateLocked || identity.status !== "open"}
               onClick={start}
             >
               {busy
                 ? "Memulai…"
                 : identity.status === "open"
                   ? "Mulai ujian"
-                  : "Sesi belum tersedia"}
+                   : "Ujian belum dibuka"}
             </button>
           </section>
         )}
       </main>
+      {helpOpen && identity && !attempt && (
+        <StudentSupportDialog onClose={() => setHelpOpen(false)} onChangeParticipant={() => {
+          if (window.confirm("Keluar dan buang salinan perangkat? Simpan draft yang masih diperlukan dahulu.")) void logout();
+        }}>
+          <StudentOfflineRecovery expected={{ participantId: identity.id, attemptId: "" }}
+            onRetry={() => void load()} onRecover={() => {}} />
+          {error && <p className="text-sm">{error}</p>}
+        </StudentSupportDialog>
+      )}
+      {error && attempt && <p role="alert" className="mx-auto max-w-4xl px-4 pb-5 text-danger">Ada kendala. Panggil guru sebelum menutup halaman ini.</p>}
     </div>
   );
 }
 
-function AttemptScreen({ initial }: { initial: LiveAttempt }) {
+function AttemptScreen({
+  initial, participantId, recovered, initiallyVerified, logoutRequested,
+  onLogout, cancelLogout, onRecover, updateLocked, onSafety,
+  helpOpen, closeHelp, requestLogout,
+}: {
+  initial: LiveAttempt;
+  participantId: string;
+  recovered: RecoveredStudent | null;
+  initiallyVerified: boolean;
+  updateLocked: boolean;
+  onSafety: (value: ExamUpdateSafety) => void;
+  logoutRequested: boolean;
+  onLogout: () => Promise<boolean>;
+  cancelLogout: () => void;
+  onRecover: (value: RecoveredStudent) => void;
+  helpOpen: boolean;
+  closeHelp: () => void;
+  requestLogout: () => void;
+}) {
   const [recovery] = useState(() => {
-    let restored: Draft = {
+    let restored: Draft = recovered?.snapshot.draft ?? {
       answers: initial.answers,
       flagged: initial.flagged,
       revision: initial.revision,
@@ -225,25 +309,10 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
     };
     let error = "";
     try {
-      const raw = localStorage.getItem(storageKey(initial.id));
+      // A legacy draft may only be selected after /student/me matched identity.
+      const raw = initiallyVerified && !recovered ? localStorage.getItem(storageKey(initial.id)) : null;
       if (raw) {
-        const value = JSON.parse(raw);
-        const ids = new Set(initial.questions.map((q) => q.id));
-        if (
-          !value ||
-          !value.answers ||
-          typeof value.answers !== "object" ||
-          !Array.isArray(value.flagged) ||
-          !Number.isInteger(value.revision) ||
-          typeof value.submissionKey !== "string" ||
-          Object.entries(value.answers).some(
-            ([id, v]) =>
-              !ids.has(id) || typeof v !== "string" || v.length > 5000,
-          ) ||
-          value.flagged.some((id: string) => !ids.has(id))
-        )
-          throw new Error("Invalid draft");
-        restored = value;
+        restored = validateStudentDraft(JSON.parse(raw), initial);
       }
     } catch {
       error =
@@ -255,32 +324,126 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
       restored.revision !== initial.revision
         ? initial
         : null;
-    if (!conflict) restored.revision = initial.revision;
+    if (!conflict) restored = { ...restored, revision: initial.revision };
     return { draft: restored, conflict, error };
   });
   const [server, setServer] = useState(initial),
     [draft, setDraft] = useState<Draft>(recovery.draft);
+  useEffect(() => {
+    onSafety({ activeExam: !server.receipt, unsentDrafts: !same(draft, server) });
+  }, [draft, server, onSafety]);
+  const vault = useRef<StudentVault | null>(recovered?.vault ?? null);
+  const [hasVault, setHasVault] = useState(!!recovered);
+  const media = useRef<StudentSnapshot["media"]>(recovered?.snapshot.media ?? {});
+  const writes = useRef<Promise<void>>(Promise.resolve());
+  const pendingSave = useRef<{
+    vault: StudentVault; snapshot: StudentSnapshot; draft: Draft;
+  } | null>(null);
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [codeSaved, setCodeSaved] = useState(!!recovered);
+  const [preparing, setPreparing] = useState(false);
+  const [stored, setStored] = useState(!!recovered && hasAllStudentMedia(recovered.snapshot));
+  const [shellReady, setShellReady] = useState(false);
+  const [durable, setDurable] = useState(false);
+  const [verified, setVerified] = useState(initiallyVerified);
+  const verifiedRef = useRef(initiallyVerified);
+  const accessEpoch = useRef(0);
+  const accessBlocked = useRef(false);
+  const [identityBlocked, setIdentityBlocked] = useState(false);
+  const [mediaSnapshot, setMediaSnapshot] = useState(recovered?.snapshot ?? null);
+  const [offlineSources, setOfflineSources] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!mediaSnapshot) return;
+    let cancelled = false;
+    let sources: Record<string, string> = {};
+    // Allocate URLs as an external resource, not during render. This also avoids
+    // revoked URLs/leaks during StrictMode's setup/cleanup replay.
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      sources = studentMediaObjectUrls(mediaSnapshot);
+      setOfflineSources(sources);
+    });
+    return () => {
+      cancelled = true;
+      Object.values(sources).forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [mediaSnapshot]);
+  useEffect(() => {
+    const invalidate = () => {
+      ++accessEpoch.current;
+      accessBlocked.current = true;
+      verifiedRef.current = false;
+      setVerified(false);
+      setIdentityBlocked(true);
+    };
+    const storage = (event: StorageEvent) => {
+      if (event.key === "ruang-ujian:student-logout") invalidate();
+    };
+    const channel = "BroadcastChannel" in window
+      ? new BroadcastChannel("ruang-ujian:student-session") : null;
+    if (channel) channel.onmessage = (event) => {
+      if (event.data === "logout") invalidate();
+    };
+    window.addEventListener("storage", storage);
+    return () => {
+      channel?.close();
+      window.removeEventListener("storage", storage);
+    };
+  }, []);
   const hydrated = true;
   const [failure, setFailure] = useState(""),
     [localFailure, setLocalFailure] = useState(recovery.error),
     [status, setStatus] = useState(
-      same(recovery.draft, initial)
+      !initiallyVerified
+        ? "Salinan perangkat · sesi server belum diverifikasi"
+        : same(recovery.draft, initial)
         ? "Tersinkronisasi dengan server"
         : "Jawaban lokal menunggu pengiriman",
     ),
     [busy, setBusy] = useState(false),
     [conflict, setConflict] = useState<LiveAttempt | null>(recovery.conflict);
-  const [index, setIndex] = useState(0),
+  const [index, setIndex] = useState(() => {
+      const next = initial.questions.findIndex((q) => !recovery.draft.answers[q.id]?.trim());
+      return next < 0 ? Math.max(0, initial.questions.length - 1) : next;
+    }),
     [numbers, setNumbers] = useState(false),
     [confirm, setConfirm] = useState(false),
     [remaining, setRemaining] = useState(
       Math.max(0, Math.floor((initial.endsAt - initial.serverNow) / 1000)),
-    );
+     );
+  const previousIndex = useRef(index);
+  useEffect(() => {
+    if (previousIndex.current === index) return;
+    previousIndex.current = index;
+    const title = document.getElementById("live-question-title");
+    title?.focus({ preventScroll: true });
+    title?.closest("section")?.scrollIntoView({ block: "start" });
+  }, [index]);
+  function moveToQuestion(next: number) {
+    setIndex(next);
+    setNumbers(false);
+  }
   const latest = useRef(draft),
     serverRef = useRef(initial),
     lock = useRef(false),
     mounted = useRef(true);
   const clock = useRef({ server: initial.serverNow, perf: 0 });
+  useEffect(() => {
+    let cancelled = false;
+    const check = async () => {
+      const ready = await studentShellReady();
+      const persistent = await navigator.storage?.persisted?.().catch(() => false);
+      if (!cancelled) { setShellReady(ready); setDurable(!!persistent); }
+    };
+    void check();
+    const timer = setInterval(() => void check(), 15_000);
+    navigator.serviceWorker?.addEventListener("controllerchange", check);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+      navigator.serviceWorker?.removeEventListener("controllerchange", check);
+    };
+  }, []);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -303,7 +466,7 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
               1000,
           ),
         ),
-      );
+    );
     const timer = setInterval(tick, 1000);
     return () => clearInterval(timer);
   }, [hydrated]);
@@ -311,6 +474,33 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
     (next: Draft) => {
       latest.current = next;
       setDraft(next);
+      setStored(false);
+      if (vault.current) {
+        const currentVault = vault.current;
+        const snapshot = participantSnapshot(participantId, {
+          ...serverRef.current,
+          serverNow: clock.current.server + Math.max(0, performance.now() - clock.current.perf),
+        }, next, media.current);
+        pendingSave.current = { vault: currentVault, snapshot, draft: next };
+        writes.current = writes.current.catch(() => {}).then(async () => {
+          // Coalesce keystrokes while a large encrypted-media write is in flight.
+          const save = pendingSave.current;
+          if (!save) return;
+          pendingSave.current = null;
+          await writeStudentSnapshot(save.vault, save.snapshot);
+          if (!mounted.current) return;
+          // Only remove the old copy after a matched identity and verified write.
+          if (verifiedRef.current) localStorage.removeItem(storageKey(initial.id));
+          if (latest.current === save.draft) setStored(hasAllStudentMedia(save.snapshot));
+          setLocalFailure("");
+        }).catch(() => {
+          if (mounted.current) {
+            setStored(false);
+            setLocalFailure("Salinan terenkripsi belum tersimpan. Jangan tutup halaman; kirim atau unduh draft. Salinan lama tidak dihapus.");
+          }
+        });
+        return;
+      }
       try {
         localStorage.setItem(storageKey(initial.id), JSON.stringify(next));
         setLocalFailure("");
@@ -320,18 +510,50 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
         );
       }
     },
-    [initial.id],
+    [initial.id, participantId],
   );
   function edit(answers: Record<string, string>, flagged: string[]) {
-    if (remaining === 0 || server.receipt || confirm || conflict) return;
+    if (isUpdateLocked() || remaining === 0 || server.receipt || confirm || conflict) return;
+    publishExamUpdateSafety({ activeExam: true, unsentDrafts: true });
     persist({ ...latest.current, answers, flagged });
-    setStatus("Tersimpan di perangkat · menunggu server");
+    setStatus("Jawaban diperbarui · penyimpanan/pengiriman menunggu");
   }
   const accept = useCallback((result: LiveAttempt) => {
     serverRef.current = result;
     setServer(result);
     clock.current = { server: result.serverNow, perf: performance.now() };
   }, []);
+  const verify = useCallback(async () => {
+    const epoch = accessEpoch.current;
+    try {
+      if (accessBlocked.current) throw new Error("Identitas/akses berubah. Muat ulang untuk memeriksa server; simpan draft dahulu.");
+      if (!navigator.onLine) throw new Error("Offline: belum terkumpul. Simpan atau unduh draft; sesi server belum diverifikasi.");
+      const result = await liveApi<{ participant: Identity; attempt: LiveAttempt | null }>("/student/me");
+      if (!mounted.current || epoch !== accessEpoch.current || accessBlocked.current)
+        throw new Error("Pemeriksaan sesi lama diabaikan. Periksa server lagi.");
+      if (result.participant.id !== participantId || result.attempt?.id !== initial.id) {
+        ++accessEpoch.current;
+        accessBlocked.current = true;
+        setIdentityBlocked(true);
+        verifiedRef.current = false;
+        setVerified(false);
+        throw new Error("Akun atau percobaan berubah. Data lama disembunyikan; unduh draft atau buang secara eksplisit sebelum keluar.");
+      }
+      verifiedRef.current = true;
+      setVerified(true);
+      accept(result.attempt);
+      return result.attempt;
+    } catch (error) {
+      verifiedRef.current = false;
+      if (mounted.current) setVerified(false);
+      if (error instanceof LiveApiError && (error.status === 401 || error.status === 403)) {
+        ++accessEpoch.current;
+        accessBlocked.current = true;
+        setIdentityBlocked(true);
+      }
+      throw error;
+    }
+  }, [participantId, initial.id, accept]);
   const sync = useCallback(async () => {
     if (
       lock.current ||
@@ -348,6 +570,19 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
     setStatus("Mengirim jawaban…");
     const snapshot = latest.current;
     try {
+      const current = await verify();
+      if (current.receipt) { setStatus("Terkumpul di server"); return; }
+      if (current.sessionStatus !== "open" || current.endsAt <= current.serverNow)
+        throw new Error("Tenggat/sesi sudah berakhir. Draft belum diterima; unduh salinan untuk guru.");
+      if (snapshot.revision !== current.revision && !same(snapshot, current)) {
+        setConflict(current);
+        throw new Error("Revisi server berubah. Pilih salinan sebelum mengirim.");
+      }
+      if (same(snapshot, current)) {
+        persist({ ...latest.current, revision: current.revision });
+        setStatus("Tersinkronisasi dengan server");
+        return;
+      }
       const result = await liveApi<LiveAttempt>(
         `/attempts/${initial.id}/answers`,
         {
@@ -387,7 +622,7 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
       lock.current = false;
       if (mounted.current) setBusy(false);
     }
-  }, [conflict, initial.id, persist, accept]);
+  }, [conflict, initial.id, persist, accept, verify]);
   useEffect(() => {
     if (!hydrated) return;
     const timer = setTimeout(() => void sync(), 800);
@@ -395,17 +630,35 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
   }, [draft, hydrated, sync]);
   useEffect(() => {
     const timer = setInterval(() => void sync(), 5000);
-    const online = () => void sync();
+    const online = () => {
+      void verify().then((current) => {
+        if (!current.receipt && current.revision !== latest.current.revision &&
+          !same(current, latest.current)) setConflict(current);
+        else void sync();
+      }).catch((e) => setFailure(e instanceof Error ? e.message : "Sesi belum diverifikasi."));
+    };
+    const offline = () => {
+      ++accessEpoch.current;
+      verifiedRef.current = false;
+      setVerified(false);
+      setStatus("Offline · belum terkumpul; draft tetap dapat disimpan/diunduh");
+    };
+    const focus = () => { if (navigator.onLine) online(); };
+    const identityTimer = setInterval(focus, 30_000);
     window.addEventListener("online", online);
+    window.addEventListener("offline", offline);
+    window.addEventListener("focus", focus);
     return () => {
       clearInterval(timer);
+      clearInterval(identityTimer);
       window.removeEventListener("online", online);
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("focus", focus);
     };
-  }, [sync]);
+  }, [sync, verify]);
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
       if (
-        !serverRef.current.receipt &&
         !same(latest.current, serverRef.current)
       ) {
         event.preventDefault();
@@ -415,14 +668,19 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
     return () => window.removeEventListener("beforeunload", guard);
   }, []);
   async function collect() {
-    if (lock.current) return;
+    if (isUpdateLocked() || lock.current) return;
     lock.current = true;
     setBusy(true);
     setFailure("");
     try {
+      const current = await verify();
       const d = latest.current;
       const expired =
-        remaining === 0 || serverRef.current.sessionStatus !== "open";
+        current.endsAt <= current.serverNow || current.sessionStatus !== "open";
+      if (!expired && !current.receipt && d.revision !== current.revision && !same(d, current)) {
+        setConflict(current);
+        throw new Error("Revisi server berubah. Periksa perbedaan sebelum mengumpulkan.");
+      }
       const result = await liveApi<LiveAttempt>(
         `/attempts/${initial.id}/${expired ? "finalize-expired" : "submit"}`,
         expired
@@ -434,10 +692,12 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
               idempotencyKey: d.submissionKey,
             },
       );
+      if (!mounted.current) return;
       accept(result);
       setConfirm(false);
       setStatus("Terkumpul di server");
     } catch (e) {
+      if (!mounted.current) return;
       if (
         e instanceof LiveApiError &&
         (e.detail as { attempt?: LiveAttempt })?.attempt
@@ -453,7 +713,7 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
       );
     } finally {
       lock.current = false;
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   }
   function exportDraft() {
@@ -473,6 +733,90 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
       "application/json",
     );
   }
+  async function prepareOffline() {
+    if (isUpdateLocked()) return;
+    setPreparing(true);
+    setLocalFailure("");
+    setStored(false);
+    try {
+      await verify();
+      if (!vault.current && await countStudentSnapshots() > 0)
+        throw new Error("Ada salinan terenkripsi di perangkat. Pulihkan dengan kode atau unduh/buang secara eksplisit sebelum membuat salinan baru.");
+      const copied = await copyStudentMedia(serverRef.current);
+      const current = await verify();
+      if (current.receipt || current.sessionStatus !== "open" || current.endsAt <= current.serverNow)
+        throw new Error("Percobaan sudah berakhir; persiapan offline tidak tersedia.");
+      if (!vault.current) {
+        const created = await createStudentVault();
+        vault.current = created.vault;
+        setHasVault(true);
+        setRecoveryCode(created.code);
+        setCodeSaved(false);
+      }
+      media.current = copied;
+      setMediaSnapshot(participantSnapshot(participantId, current, latest.current, copied));
+      // Queue behind any earlier edit, then persist the latest draft, not the
+      // draft captured before media downloads completed.
+      persist(latest.current);
+      await writes.current;
+      const persistent = await navigator.storage?.persist?.().catch(() => false);
+      setDurable(!!persistent);
+      setShellReady(await studentShellReady());
+      if (!persistent) setLocalFailure("Browser belum mengizinkan penyimpanan persisten. Salinan mungkin dihapus browser; jangan mengandalkan refresh offline. Unduh draft sebagai cadangan.");
+    } catch (e) {
+      setStored(false);
+      setLocalFailure(e instanceof Error ? e.message : "Persiapan offline gagal.");
+    } finally { setPreparing(false); }
+  }
+  const leaveDialog = logoutRequested && (
+    <Modal title="Lindungi draft sebelum keluar" onClose={cancelLogout}>
+      <p className="muted">Keluar menghapus semua salinan ujian terenkripsi di perangkat. Jika ada salinan lain, pulihkan dengan kodenya dan unduh sebelum keluar. Server harus mengonfirmasi logout; saat offline, tetap di halaman ini.</p>
+      <div className="mt-5 flex flex-wrap gap-3">
+        <button className="btn btn-primary" disabled={busy || identityBlocked} onClick={async () => {
+          await sync();
+          if (same(latest.current, serverRef.current) &&
+            window.confirm("Jawaban saat ini diterima server. Buang juga salinan terenkripsi lain di perangkat dan keluar?")) await onLogout();
+        }}>Kirim draft lalu keluar</button>
+        <button className="btn btn-secondary" disabled={busy} onClick={async () => {
+          exportDraft();
+          if (window.confirm("Salinan draft saat ini diunduh (bukan bukti terkumpul). Buang semua salinan terenkripsi perangkat dan keluar?")) await onLogout();
+        }}>Unduh draft lalu keluar</button>
+        <button className="btn btn-secondary" disabled={busy} onClick={async () => {
+          if (window.confirm("Buang seluruh draft perangkat yang belum terkirim dan keluar? Tidak dapat dibatalkan.")) await onLogout();
+        }}>Buang draft dan keluar…</button>
+      </div>
+    </Modal>
+  );
+  async function clearOwnSnapshot() {
+    await writes.current;
+    if (vault.current) await deleteStudentSnapshot(vault.current);
+    localStorage.removeItem(storageKey(initial.id));
+    location.reload();
+  }
+  if (identityBlocked) return (
+    <section className="panel space-y-4 p-6">
+      <h1 className="text-xl font-bold">Minta bantuan gurumu</h1>
+      <p>Akun ujianmu berubah. Jangan tutup halaman ini. Panggil guru untuk melanjutkan.</p>
+      {helpOpen && <StudentSupportDialog onClose={closeHelp} onChangeParticipant={requestLogout}>
+      {failure && <p role="alert">{failure}</p>}
+      <button className="btn btn-primary" onClick={exportDraft}>Unduh draft belum terkumpul</button>
+      <button className="btn btn-secondary" onClick={async () => {
+        exportDraft();
+        if (window.confirm("Setelah mengunduh, hapus salinan percobaan lama dari perangkat ini?")) {
+          try { await clearOwnSnapshot(); } catch { setFailure("Salinan belum berhasil dihapus. Coba lagi."); }
+        }
+      }}>Unduh lalu hapus salinan lama</button>
+      <button className="btn btn-secondary" onClick={async () => {
+        if (window.confirm("Buang draft percobaan lama yang belum terkirim? Tidak dapat dibatalkan.")) {
+          try { await clearOwnSnapshot(); } catch { setFailure("Salinan belum berhasil dihapus. Coba lagi."); }
+        }
+      }}>Buang salinan lama…</button>
+      <p className="text-sm text-muted">Untuk mengirim, masuk kembali sebagai peserta asal saat online. Jangan memuat salinan ke akun yang berbeda.</p>
+      <button className="btn btn-secondary ml-3" onClick={() => location.reload()}>Periksa identitas server lagi</button>
+      </StudentSupportDialog>}
+      {leaveDialog}
+    </section>
+  );
   const count = initial.questions.filter((q) =>
     draft.answers[q.id]?.trim(),
   ).length;
@@ -481,16 +825,20 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
   if (!hydrated) return <p role="status">Memulihkan jawaban…</p>;
   if (server.receipt)
     return (
+      <>
       <section className="panel p-6 sm:p-10">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-lime text-forest">
           <Icon name="check" className="h-7 w-7" />
         </span>
-        <h1 className="mt-5 text-2xl font-bold">Jawaban diterima server</h1>
+        <h1 className="mt-5 text-2xl font-bold">Jawabanmu sudah dikirim</h1>
+        <p className="mt-3 leading-relaxed">Kamu sudah selesai. Terima kasih sudah mengerjakan!</p>
         <p className="muted mt-3">
           {server.name} · {server.code} · Kelas {server.classroom}
         </p>
         <p className="mt-4 font-semibold">{server.title}</p>
-        <dl className="mt-6 space-y-4 rounded-lg bg-paper p-5">
+        <details className="mt-6 rounded-lg border border-line p-4">
+        <summary className="min-h-11 cursor-pointer content-center font-semibold">Lihat bukti dan hasil</summary>
+        <dl className="mt-4 space-y-4 rounded-lg bg-paper p-5">
           <div>
             <dt className="muted">Nomor bukti pengumpulan</dt>
             <dd className="mt-1 break-all font-semibold">
@@ -559,11 +907,55 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
             Periksa nilai
           </button>
         </div>
-        {failure && <Notice>{failure}</Notice>}
+        {failure && <Notice>Nilai belum bisa dibuka. Coba lagi atau tanyakan kepada gurumu.</Notice>}
+        </details>
       </section>
+      {helpOpen && <StudentSupportDialog onClose={closeHelp} onChangeParticipant={requestLogout}>
+        <p className="text-sm">Jawaban sudah diterima. Bukti dan hasil dapat dibuka pada halaman selesai.</p>
+      </StudentSupportDialog>}
+      {leaveDialog}
+      </>
     );
   return (
     <>
+      {!verified && <Notice>Belum tersambung ke internet. Kamu tetap bisa menjawab. Jangan tutup halaman ini, ya.</Notice>}
+      {helpOpen && <StudentSupportDialog onClose={closeHelp} onChangeParticipant={requestLogout}>
+      <section className="space-y-3">
+        <p className="text-sm">{status}</p>
+        <p role="status" aria-label="Kesiapan offline" className="text-sm font-semibold">
+          {stored && shellReady && durable && codeSaved
+            ? "Siap dilanjutkan offline"
+            : "Pemulihan refresh offline belum siap"}
+        </p>
+        <p className="text-xs text-muted">Kesiapan memerlukan shell worker, snapshot terenkripsi, seluruh media, izin penyimpanan persisten, dan kode yang sudah Anda simpan. Jangan bagikan kode pada perangkat bersama.</p>
+        <div className="flex flex-wrap gap-3">
+          <button className="btn btn-secondary min-w-0 max-w-full" disabled={updateLocked || preparing || busy || !verified}
+            onClick={() => void prepareOffline()}>{preparing ? "Menyiapkan salinan…" : "Siapkan salinan offline"}</button>
+          <button className="btn btn-secondary" onClick={exportDraft}>Unduh draft belum terkumpul</button>
+          <button className="btn btn-secondary" disabled={!hasVault || preparing || updateLocked}
+            onClick={() => persist(latest.current)}>Simpan draft terenkripsi</button>
+        </div>
+        {recoveryCode && <div className="space-y-3">
+          <p className="text-sm">Simpan kode di tempat pribadi di luar browser ini. Kode tidak disimpan terbuka oleh aplikasi dan tidak dapat dikembalikan jika hilang.</p>
+          <code className="block break-all rounded bg-paper p-3 text-sm select-all">{recoveryCode}</code>
+          <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={codeSaved} onChange={(e) => setCodeSaved(e.target.checked)} />Saya sudah menyimpan kode pemulihan</label>
+        </div>}
+        {failure && <p role="alert" className="text-sm text-danger">{failure}</p>}
+        {localFailure && <p role="alert" className="text-sm text-danger">{localFailure}</p>}
+        {!hasVault && <StudentOfflineRecovery
+          expected={{ participantId, attemptId: initial.id }}
+          onRetry={() => { void verify().catch((e) => setFailure(e instanceof Error ? e.message : "Belum diverifikasi.")); }}
+          onRecover={(value) => {
+            if (isUpdateLocked()) return;
+            if (!same(latest.current, serverRef.current)) {
+              if (!window.confirm("Draft halaman saat ini belum terkirim. Unduh draft ini sebelum membuka salinan terenkripsi?")) return;
+              exportDraft();
+            }
+            closeHelp();
+            onRecover(value);
+          }} />}
+      </section>
+      </StudentSupportDialog>}
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-sm text-muted">
@@ -585,6 +977,7 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
         <p className="text-sm">
           {count} dari {initial.questions.length} soal dijawab
         </p>
+        <div className="flex flex-wrap gap-2">
         <button
           className="btn btn-secondary"
           aria-expanded={numbers}
@@ -593,6 +986,10 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
         >
           Nomor soal
         </button>
+        <button className="btn btn-secondary" disabled={busy} onClick={() => setConfirm(true)}>
+          Periksa jawaban
+        </button>
+        </div>
       </div>
       <progress
         className="mb-6 h-2 w-full"
@@ -613,7 +1010,7 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
                 className={`btn min-w-11 border px-3 ${i === index ? "border-forest bg-forest text-white" : "border-control bg-white text-forest hover:bg-paper"}`}
                 aria-current={i === index ? "step" : undefined}
                 aria-label={`Soal ${i + 1}, ${draft.answers[item.id]?.trim() ? "dijawab" : "kosong"}${draft.flagged.includes(item.id) ? ", ragu-ragu" : ""}`}
-                onClick={() => setIndex(i)}
+                onClick={() => moveToQuestion(i)}
               >
                 {i + 1}
                 {draft.flagged.includes(item.id) ? (
@@ -631,24 +1028,26 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
       )}
       {expired && (
         <Notice>
-          Waktu habis atau sesi sudah ditutup. Jawaban baru tidak dapat dikirim.
-          Selesaikan pengumpulan hanya untuk jawaban yang sudah diterima server;
-          salinan lokal tetap dapat diunduh untuk diperiksa guru.
+          Waktu ujian sudah habis. Panggil gurumu untuk membantu menyelesaikan
+          pengiriman jawaban.
         </Notice>
       )}
-      {failure && <Notice>{failure}</Notice>}
-      {localFailure && <Notice>{localFailure}</Notice>}
+      {failure && verified && <Notice>Ada kendala mengirim jawaban. Jangan tutup halaman dan panggil gurumu.</Notice>}
+      {localFailure && <Notice>Ada kendala menyimpan jawaban. Jangan tutup halaman dan panggil gurumu.</Notice>}
       {conflict && !expired && (
         <section className="panel mb-5 border-danger p-5">
-          <h2 className="font-semibold">Periksa perbedaan jawaban</h2>
+          <h2 className="font-semibold">Ada jawaban lain</h2>
           <p className="muted mt-2">
-            Jawaban server berubah dari tab atau perangkat lain. Pilih satu
-            salinan; jawaban server tidak akan ditimpa otomatis.
+            Ujianmu terbuka di tempat lain. Panggil guru sebelum melanjutkan.
           </p>
-          <div className="mt-4 flex flex-wrap gap-3">
+          <details className="mt-4">
+          <summary className="min-h-11 cursor-pointer content-center">Untuk guru atau pendamping</summary>
+          <div className="mt-3 flex flex-wrap gap-3">
             <button
               className="btn btn-primary"
+              disabled={updateLocked}
               onClick={() => {
+                if (isUpdateLocked()) return;
                 persist({
                   ...draft,
                   answers: conflict.answers,
@@ -664,7 +1063,9 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
             </button>
             <button
               className="btn btn-secondary"
+              disabled={updateLocked}
               onClick={() => {
+                if (isUpdateLocked()) return;
                 persist({ ...draft, revision: conflict.revision });
                 setConflict(null);
                 setFailure("");
@@ -676,6 +1077,7 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
               Unduh salinan lokal
             </button>
           </div>
+          </details>
         </section>
       )}
       <section
@@ -690,6 +1092,7 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
         </div>
         <h2
           id="live-question-title"
+          tabIndex={-1}
           className="whitespace-pre-wrap break-words text-lg font-semibold leading-relaxed"
         >
           {q.prompt}
@@ -697,7 +1100,8 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
         {q.media.map((m) => (
           <figure key={m.id} className="my-5">
             <Image
-              src={`/api/media/${m.id}`}
+              src={offlineSources[studentMediaUrl(m.id)] ?? studentMediaUrl(m.id)}
+              unoptimized
               alt={m.alt}
               width={720}
               height={480}
@@ -707,7 +1111,7 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
         ))}
         {q.type === "Pilihan ganda" ? (
           <fieldset
-            disabled={confirm || expired || !!conflict}
+            disabled={updateLocked || confirm || expired || !!conflict}
             className="mt-6 space-y-3"
           >
             <legend className="sr-only">Pilih jawaban soal {q.number}</legend>
@@ -740,7 +1144,7 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
             <textarea
               id="live-written-answer"
               maxLength={5000}
-              disabled={confirm || expired || !!conflict}
+              disabled={updateLocked || confirm || expired || !!conflict}
               className={`field ${q.type === "Uraian" ? "min-h-40" : "min-h-24"}`}
               value={draft.answers[q.id] ?? ""}
               onChange={(e) =>
@@ -757,7 +1161,7 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
           <input
             type="checkbox"
             className="h-5 w-5 accent-forest"
-            disabled={confirm || expired || !!conflict}
+            disabled={updateLocked || confirm || expired || !!conflict}
             checked={draft.flagged.includes(q.id)}
             onChange={() =>
               edit(
@@ -768,20 +1172,21 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
               )
             }
           />
-          Tandai ragu-ragu
+          Aku belum yakin
         </label>
       </section>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <p role="status" className="text-xs text-muted">
-          {status}
+        <p role="status" aria-label="Penyimpanan jawaban" className="text-xs text-muted">
+          {busy
+            ? "Sedang menyimpan jawaban…"
+            : !verified || failure
+              ? "Jawaban belum terkirim. Jangan tutup halaman ini."
+              : localFailure
+                ? "Panggil guru untuk membantu menyimpan jawaban."
+                : same(draft, server)
+                  ? "Jawaban tersimpan"
+                  : "Menyimpan jawaban…"}
         </p>
-        <button
-          className="btn text-forest hover:bg-white"
-          disabled={busy || expired || !!conflict}
-          onClick={() => void sync()}
-        >
-          Kirim ulang jawaban
-        </button>
       </div>
       <nav
         aria-label="Navigasi pengerjaan"
@@ -790,41 +1195,44 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
         <button
           className="btn btn-secondary"
           disabled={index === 0}
-          onClick={() => setIndex(index - 1)}
+          onClick={() => moveToQuestion(index - 1)}
         >
           Kembali
         </button>
         <div className="flex flex-wrap gap-2">
           {index < initial.questions.length - 1 && (
             <button
-              className="btn btn-secondary"
-              onClick={() => setIndex(index + 1)}
+              className="btn btn-primary"
+              onClick={() => moveToQuestion(index + 1)}
             >
               Lanjut
             </button>
           )}
-          <button
+          {(index === initial.questions.length - 1 || expired) && <button
             className="btn btn-primary"
             disabled={busy || (!!conflict && !expired)}
             onClick={() => setConfirm(true)}
           >
-            {index === initial.questions.length - 1 || expired
-              ? "Tinjau dan kumpulkan"
-              : "Tinjau jawaban"}
-          </button>
+            Kirim jawaban
+          </button>}
         </div>
       </nav>
       {confirm && (
         <Modal
           title={
-            expired ? "Finalisasi jawaban server?" : "Kumpulkan jawaban ujian?"
+            expired ? "Waktu ujian sudah habis" : "Sudah selesai menjawab?"
           }
           onClose={() => !busy && setConfirm(false)}
         >
           <p className="muted">
             {expired
-              ? "Hanya jawaban yang sebelumnya diterima server akan difinalisasi. Salinan lokal yang belum terkirim tetap dapat diunduh."
-              : "Setelah diterima server, jawaban tidak dapat diubah. Tunggu bukti pengumpulan sebelum menutup halaman."}
+              ? "Panggil gurumu untuk membantu mengirim jawaban yang sudah tersimpan."
+              : "Periksa jumlah jawabanmu dahulu. Setelah dikirim, jawaban tidak bisa diubah."}
+          </p>
+          <p className="mt-3 font-semibold">
+            {count === initial.questions.length
+              ? "Semua soal sudah kamu jawab."
+              : `Masih ada ${initial.questions.length - count} soal yang belum dijawab.`}
           </p>
           <dl className="my-5 grid grid-cols-3 gap-2 rounded-lg bg-paper p-4 text-center">
             <div>
@@ -838,11 +1246,11 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
               </dd>
             </div>
             <div>
-              <dt className="text-xs text-muted">Ragu-ragu</dt>
+              <dt className="text-xs text-muted">Belum yakin</dt>
               <dd className="mt-2 font-bold">{draft.flagged.length}</dd>
             </div>
           </dl>
-          {failure && <Notice>{failure}</Notice>}
+          {failure && <Notice>Belum berhasil dikirim. Periksa internet atau panggil gurumu.</Notice>}
           <div className="flex flex-wrap justify-end gap-3">
             <button
               className="btn btn-secondary"
@@ -856,21 +1264,13 @@ function AttemptScreen({ initial }: { initial: LiveAttempt }) {
               disabled={busy}
               onClick={collect}
             >
-              {busy
-                ? "Menunggu bukti server…"
-                : expired
-                  ? "Finalisasi jawaban server"
-                  : "Kumpulkan sekarang"}
+              {busy ? "Sedang mengirim…" : "Kirim sekarang"}
             </button>
           </div>
-          <button
-            className="btn btn-secondary mt-4 w-full"
-            onClick={exportDraft}
-          >
-            Unduh salinan lokal
-          </button>
+          {failure && <p className="mt-4 text-sm">Belum berhasil dikirim. Jangan tutup halaman dan panggil gurumu.</p>}
         </Modal>
       )}
+      {leaveDialog}
     </>
   );
 }

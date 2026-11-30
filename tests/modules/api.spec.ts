@@ -4,6 +4,7 @@ import postgres from "postgres";
 import { Database } from "../../server/database";
 import { handle, type Env } from "../../server/api";
 import { resolveTestDatabaseUrl } from "../../scripts/test-database";
+import { prepareLegacyAccessCards } from "../../server/access-card-pins";
 
 let sql: postgres.Sql<{ bigint: number }>,
   env: Env,
@@ -93,6 +94,7 @@ test.beforeAll(async () => {
     DB: new Database(sql as never, sql as never),
     APP_ORIGIN: origin,
     AUTH_SECRET: vars.AUTH_SECRET,
+    ACCESS_CARD_KEY: "11".repeat(32),
     TEACHER_PASSWORD_HASH: vars.TEACHER_PASSWORD_HASH,
   };
   const password = (await readFile(".private/teacher-qa.txt", "utf8")).match(
@@ -104,6 +106,115 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => {
   await sql?.end();
+});
+
+test("database cards stay encrypted, require the assigned teacher, and follow PIN resets and duplicate sessions", async () => {
+  const bank = await createBank();
+  const session = await ok("/teacher/sessions", {
+    examId: bank.id, duration: 30,
+    participants: [{ code: "01", name: "Peserta kartu sintetis" }, { code: "02", name: "Peserta kedua sintetis" }],
+  });
+  const endpoint = `/teacher/sessions/${session.id}/access-cards`;
+  const stored = await sql`SELECT id,pin_hash,pin_ciphertext FROM ruang_ujian.participants WHERE session_id=${session.id} ORDER BY code`;
+  expect(stored).toHaveLength(2);
+  for (const row of stored) {
+    expect(row.pin_ciphertext).toMatch(/^v1:[0-9a-f]{24}:[0-9a-f]{44}$/);
+    expect(row.pin_ciphertext).not.toBe(session.credentials.find((p: { id: string }) => p.id === row.id).pin);
+  }
+  const response = await call(endpoint);
+  expect(response.status).toBe(200);
+  expect(response.headers.get("cache-control")).toBe("no-store, private");
+  expect((await response.json()).credentials).toEqual(session.credentials.map(({ id, code, name, pin }: { id: string; code: string; name: string; pin: string }) => ({ id, code, name, pin })));
+  expect((await call(endpoint, undefined, "")).status).toBe(401);
+
+  const username = "card-teacher-" + crypto.randomUUID().slice(0, 8);
+  const password = "Synthetic-card-password-123";
+  const account = await ok("/teacher/accounts", {
+    username, password, name: "Guru kartu sintetis", role: "teacher", active: 1,
+    assignments: [{ classroom: "IV-A", subject: "Matematika" }],
+  });
+  const login = await call("/teacher/login", { username, password }, "");
+  const teacherCookie = login.headers.get("set-cookie")!.split(";")[0];
+  expect((await call(endpoint, undefined, teacherCookie)).status).toBe(200);
+  const otherBank = await createBank("Pancasila");
+  const otherSession = await ok("/teacher/sessions", { examId: otherBank.id, duration: 30, participants: [{ code: "01", name: "Di luar penugasan" }] });
+  expect((await call(`/teacher/sessions/${otherSession.id}/access-cards`, undefined, teacherCookie)).status).toBe(403);
+
+  await ok(`/teacher/sessions/${session.id}/status`, { status: "open" });
+  const joined = await call("/exam/join", { sessionCode: session.code, participantCode: "01", pin: session.credentials[0].pin }, "");
+  const studentCookie = joined.headers.get("set-cookie")!.split(";")[0];
+  expect((await call(endpoint, undefined, studentCookie)).status).toBe(401);
+  const me = await ok("/student/me", undefined, studentCookie);
+  expect(JSON.stringify(me)).not.toMatch(/pin_ciphertext|pin_hash|"pin":/);
+  const reset = await ok(`/teacher/participants/${session.credentials[0].id}/reset-pin`, {});
+  const next = await ok(endpoint);
+  expect(next.credentials[0].pin).toBe(reset.pin);
+  expect((await call("/student/me", undefined, studentCookie)).status).toBe(401);
+  const duplicate = await ok(`/teacher/sessions/${session.id}/duplicate`, { kind: "duplicate" });
+  expect((await ok(`/teacher/sessions/${duplicate.id}/access-cards`)).credentials).toEqual(duplicate.credentials);
+  const audits = await sql`SELECT action,details_json FROM ruang_ujian.audit_logs WHERE object_id=${session.id} AND action='session.access_cards_viewed'`;
+  expect(audits.length).toBeGreaterThan(0);
+  expect(audits.every((row) => Object.keys(JSON.parse(row.details_json)).join(",") === "participants")).toBe(true);
+  expect(JSON.stringify(await ok(`/teacher/sessions/${session.id}/participants`))).not.toMatch(/pin_ciphertext|pin_hash|"pin":/);
+  expect(account.id).toBeTruthy();
+});
+
+test("legacy preparation validates all active PINs, is idempotent, and never changes hashes, logins, answers or schedule", async () => {
+  const bank = await createBank();
+  const session = await ok("/teacher/sessions", { examId: bank.id, duration: 30, participants: [
+    { code: "01", name: "Lama sintetis 1" }, { code: "02", name: "Lama sintetis 2" },
+  ] });
+  await ok(`/teacher/sessions/${session.id}/status`, { status: "open" });
+  const joined = await call("/exam/join", { sessionCode: session.code, participantCode: "01", pin: session.credentials[0].pin }, "");
+  const studentCookie = joined.headers.get("set-cookie")!.split(";")[0];
+  const attempt = await ok("/attempts/start", {}, studentCookie);
+  await ok(`/attempts/${attempt.id}/answers`, { revision: 0, answers: { mc: "0" }, flagged: [] }, studentCookie);
+  const answers = await sql`SELECT to_jsonb(a) AS data FROM ruang_ujian.attempts a WHERE session_id=${session.id}`;
+  const logins = await sql`SELECT token_hash,expires_at FROM ruang_ujian.auth_sessions WHERE participant_id=${session.credentials[0].id}`;
+  await sql`UPDATE ruang_ujian.participants SET pin_ciphertext=NULL WHERE session_id=${session.id}`;
+  const endpoint = `/teacher/sessions/${session.id}/access-cards`;
+  expect((await call(endpoint)).status).toBe(409);
+  const [before] = await sql`SELECT to_jsonb(s)-'pin_ciphertext' AS data FROM ruang_ujian.exam_sessions s WHERE id=${session.id}`;
+  const hashes = await sql`SELECT id,pin_hash FROM ruang_ujian.participants WHERE session_id=${session.id} ORDER BY code`;
+  const operator = { ...env, teacher: { id: null, name: "Pengelola uji", role: "admin" as const } };
+  const wrong = session.credentials.map((p: { code: string; pin: string }) => ({ code: p.code, pin: p.code === "02" ? (p.pin === "000000" ? "111111" : "000000") : p.pin }));
+  await expect(env.DB.transaction((DB) => prepareLegacyAccessCards({ ...operator, DB }, session.code, wrong))).rejects.toThrow(/tidak cocok/);
+  expect((await sql`SELECT id FROM ruang_ujian.participants WHERE session_id=${session.id} AND pin_ciphertext IS NOT NULL`)).toHaveLength(0);
+  const result = await env.DB.transaction((DB) => prepareLegacyAccessCards({ ...operator, DB }, session.code, session.credentials));
+  expect(result).toEqual({ prepared: 2, participants: 2 });
+  expect(await env.DB.transaction((DB) => prepareLegacyAccessCards({ ...operator, DB }, session.code, session.credentials))).toEqual({ prepared: 0, participants: 2 });
+  expect((await ok(endpoint)).credentials).toEqual(session.credentials);
+  expect(await sql`SELECT id,pin_hash FROM ruang_ujian.participants WHERE session_id=${session.id} ORDER BY code`).toEqual(hashes);
+  const [after] = await sql`SELECT to_jsonb(s)-'pin_ciphertext' AS data FROM ruang_ujian.exam_sessions s WHERE id=${session.id}`;
+  expect(after).toEqual(before);
+  expect(await sql`SELECT to_jsonb(a) AS data FROM ruang_ujian.attempts a WHERE session_id=${session.id}`).toEqual(answers);
+  expect(await sql`SELECT token_hash,expires_at FROM ruang_ujian.auth_sessions WHERE participant_id=${session.credentials[0].id}`).toEqual(logins);
+  expect((await call("/student/me", undefined, studentCookie)).status).toBe(200);
+  await expect(prepareLegacyAccessCards({ ...env, teacher: { id: "other", name: "Bukan pengelola", role: "teacher" } }, session.code, session.credentials)).rejects.toThrow(/Hanya pengelola/);
+});
+
+test("missing keys, swapped ciphertext and changed hashes fail closed without exposing PINs or silently resetting them", async () => {
+  const bank = await createBank();
+  const session = await ok("/teacher/sessions", { examId: bank.id, duration: 30, participants: [
+    { code: "01", name: "Kartu uji 1" }, { code: "02", name: "Kartu uji 2" },
+  ] });
+  const endpoint = `/teacher/sessions/${session.id}/access-cards`;
+  const key = env.ACCESS_CARD_KEY;
+  const before = await sql`SELECT id,pin_hash,pin_ciphertext FROM ruang_ujian.participants WHERE session_id=${session.id} ORDER BY code`;
+  try {
+    env.ACCESS_CARD_KEY = undefined;
+    expect((await call(endpoint)).status).toBe(503);
+    expect((await call(`/teacher/participants/${before[0].id}/reset-pin`, {})).status).toBe(503);
+    expect(await sql`SELECT id,pin_hash,pin_ciphertext FROM ruang_ujian.participants WHERE session_id=${session.id} ORDER BY code`).toEqual(before);
+    env.ACCESS_CARD_KEY = "22".repeat(32);
+    const failed = await call(endpoint);
+    expect(failed.status).toBe(503);
+    expect(JSON.stringify(await failed.json())).not.toContain(session.credentials[0].pin);
+  } finally { env.ACCESS_CARD_KEY = key; }
+  await sql`UPDATE ruang_ujian.participants SET pin_ciphertext=${before[1].pin_ciphertext} WHERE id=${before[0].id}`;
+  expect((await call(endpoint)).status).toBe(503);
+  await sql`UPDATE ruang_ujian.participants SET pin_ciphertext=${before[0].pin_ciphertext},pin_hash='changed-current-hash' WHERE id=${before[0].id}`;
+  expect((await call(endpoint)).status).toBe(503);
 });
 
 test("akun individual membatasi paket, sesi, peserta dan pencabutan akses", async () => {

@@ -2,9 +2,17 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { TeacherModuleShell } from "./teacher-module-shell";
+import { TeacherSelect } from "./teacher-select";
+import { useTeacherSessionSelection } from "./teacher-session-route";
+import {
+  TeacherModuleSkeleton,
+  TeacherResourceRetry,
+} from "./teacher-skeleton";
 import { AppDialog } from "./app-dialog";
 import { useTeacherResource } from "@/lib/teacher-resource";
-import { liveApi, downloadFile } from "@/lib/live-api";
+import { liveApi } from "@/lib/live-api";
+import { AccessCardsDialog, SessionAccessCardsButton } from "./access-cards-dialog";
+import type { AccessCards } from "@/lib/access-cards";
 import type { LiveSession } from "@/lib/live-types";
 import type { SessionReadiness } from "@/lib/teacher-types";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -19,57 +27,8 @@ export type ManagedSession = LiveSession & {
   run_no: number;
   parent_id: string | null;
 };
-export type AccessCards = {
-  id: string;
-  code: string;
-  credentials: { id: string; code: string; name: string; pin: string }[];
-};
-export function AccessCardsDialog({
-  cards,
-  onClose,
-}: {
-  cards: AccessCards;
-  onClose: () => void;
-}) {
-  return (
-    <AppDialog title="Simpan kartu akses peserta" onClose={onClose}>
-      <p className="text-sm leading-relaxed text-muted">
-        Kode sesi <strong>{cards.code}</strong>. PIN ditampilkan satu kali;
-        simpan sebelum menutup. Bagikan setiap kartu hanya kepada siswa yang
-        sesuai.
-      </p>
-      <div className="my-4 max-h-72 space-y-3 overflow-y-auto">
-        {cards.credentials.map((p) => (
-          <Card key={p.id}>
-            <CardContent className="py-3">
-              <p>
-                {p.code} · {p.name}
-              </p>
-              <p className="mt-2 font-bold tracking-widest">PIN {p.pin}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-      <Button
-        onClick={() =>
-          downloadFile(
-            `kartu-akses-${cards.code}.txt`,
-            [
-              "Ruang Ujian",
-              `Alamat: ${window.location.origin}`,
-              `Kode sesi: ${cards.code}`,
-              ...cards.credentials.map(
-                (p) => `\nNomor: ${p.code}\nNama: ${p.name}\nPIN: ${p.pin}`,
-              ),
-            ].join("\n"),
-          )
-        }
-      >
-        Unduh kartu akses
-      </Button>
-    </AppDialog>
-  );
-}
+export { AccessCardsDialog };
+export type { AccessCards };
 function SessionDetail({
   session,
   onChanged,
@@ -143,29 +102,51 @@ function SessionDetail({
           menit · Percobaan {session.run_no}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Badge>
+          <Badge variant={session.status === "open" ? "info" : session.status === "closed" ? "neutral" : "warning"}>
             {session.status === "open"
               ? "Berlangsung"
               : session.status === "closed"
                 ? "Ditutup"
-                : "Draft"}
+                : "Belum dibuka"}
           </Badge>
-          <Badge variant="secondary">
+          <Badge variant={session.published ? "success" : "warning"}>
             {session.published ? "Hasil terbit" : "Belum terbit"}
           </Badge>
-          {session.archived ? <Badge variant="outline">Arsip</Badge> : null}
+          {session.archived ? <Badge variant="neutral">Arsip</Badge> : null}
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <SessionAccessCardsButton key={session.id} session={session} />
         </div>
       </CardHeader>
       <CardContent className="space-y-5">
-        {error || checks.error ? (
+        {error || checks.error || people.error ? (
           <Alert variant="destructive">
-            <AlertDescription>{error || checks.error}</AlertDescription>
+            <AlertDescription>
+              {error || checks.error || people.error}
+              {checks.error && (
+                <TeacherResourceRetry
+                  onRetry={checks.reload}
+                  loading={checks.loading}
+                  label="Coba muat kesiapan sesi lagi"
+                />
+              )}
+              {people.error && (
+                <TeacherResourceRetry
+                  onRetry={people.reload}
+                  loading={people.loading}
+                  label="Coba muat peserta sesi lagi"
+                />
+              )}
+            </AlertDescription>
           </Alert>
         ) : null}
         <section className="space-y-3">
           <h3 className="font-semibold">Checklist sebelum dibuka</h3>
-          {checks.loading ? (
-            <p role="status">Memeriksa kelengkapan…</p>
+          {checks.loading && !checks.data ? (
+            <TeacherModuleSkeleton
+              variant="summary"
+              label="Memeriksa kelengkapan…"
+            />
           ) : (
             <>
               <p className="text-sm">
@@ -193,7 +174,16 @@ function SessionDetail({
         </section>
         <section className="space-y-3">
           <h3 className="font-semibold">Kesiapan publikasi hasil</h3>
-          {checks.data?.publishReasons.length ? (
+          {checks.loading && !checks.data ? (
+            <TeacherModuleSkeleton
+              variant="summary"
+              label="Memuat kesiapan publikasi…"
+            />
+          ) : !checks.data ? (
+            <p className="text-sm text-muted">
+              Kesiapan publikasi belum dapat diverifikasi.
+            </p>
+          ) : checks.data.publishReasons.length ? (
             <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
               {checks.data.publishReasons.map((reason) => (
                 <li key={reason}>{reason}</li>
@@ -351,6 +341,24 @@ function SessionDetail({
                   <legend className="mb-3 font-medium">
                     Pilih peserta remedial
                   </legend>
+                  {people.loading && !people.data && (
+                    <TeacherModuleSkeleton
+                      variant="table"
+                      label="Memuat peserta remedial…"
+                    />
+                  )}
+                  {people.error && (
+                    <Alert variant="destructive">
+                      <AlertDescription>
+                        {people.error}
+                        <TeacherResourceRetry
+                          onRetry={people.reload}
+                          loading={people.loading}
+                          label="Coba muat peserta remedial lagi"
+                        />
+                      </AlertDescription>
+                    </Alert>
+                  )}
                   {people.data?.map((p) => (
                     <Label key={p.id} className="flex min-h-11">
                       <input
@@ -386,7 +394,7 @@ function SessionDetail({
           </AppDialog>
         )}
         {cards && (
-          <AccessCardsDialog cards={cards} onClose={() => setCards(null)} />
+          <AccessCardsDialog cards={{ ...cards, classroom: session.classroom }} onClose={() => setCards(null)} />
         )}
       </CardContent>
     </Card>
@@ -394,9 +402,10 @@ function SessionDetail({
 }
 function SessionManager() {
   const resource = useTeacherResource<ManagedSession[]>("/teacher/sessions");
-  const [selected, setSelected] = useState(""),
-    [filter, setFilter] = useState("active"),
+  const { selected, current: selectedSession, setSession: setSelected, href } = useTeacherSessionSelection(resource.data);
+  const [filterOverride, setFilter] = useState<string | null>(null),
     [query, setQuery] = useState("");
+  const filter = filterOverride ?? (selectedSession?.archived ? "archived" : "active");
   const shown =
     resource.data?.filter(
       (s) =>
@@ -404,7 +413,7 @@ function SessionManager() {
           (filter === "archived" ? !!s.archived : !s.archived)) &&
         `${s.title} ${s.code}`.toLowerCase().includes(query.toLowerCase()),
     ) ?? [];
-  const current = shown.find((s) => s.id === selected) ?? shown[0];
+  const current = shown.find((s) => s.id === selected) ?? selectedSession;
   return (
     <>
       <div className="flex flex-wrap gap-3">
@@ -415,27 +424,35 @@ function SessionManager() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <select
+        <TeacherSelect
           aria-label="Status arsip sesi"
-          className="field sm:w-auto"
+          className="w-full sm:w-48"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        >
-          <option value="active">Sesi aktif</option>
-          <option value="archived">Arsip</option>
-          <option value="all">Semua sesi</option>
-        </select>
-        <Link href="/guru" className={buttonVariants()}>
+          onValueChange={setFilter}
+          options={[
+            { value: "active", label: "Sesi aktif" },
+            { value: "archived", label: "Arsip" },
+            { value: "all", label: "Semua sesi" },
+          ]}
+        />
+        <Link href={href("/guru")} className={buttonVariants()}>
           Buat sesi dari monitoring
         </Link>
       </div>
       {resource.error && (
         <Alert variant="destructive">
-          <AlertDescription>{resource.error}</AlertDescription>
+          <AlertDescription>
+            {resource.error}
+            <TeacherResourceRetry
+              onRetry={resource.reload}
+              loading={resource.loading}
+              label="Coba muat sesi lagi"
+            />
+          </AlertDescription>
         </Alert>
       )}
       {resource.loading && !resource.data ? (
-        <p role="status">Memuat sesi…</p>
+        <TeacherModuleSkeleton variant="table" label="Memuat sesi…" />
       ) : shown.length ? (
         <div className="grid items-start gap-5 lg:grid-cols-[19rem_minmax(0,1fr)]">
           <ul className="space-y-3">
@@ -445,11 +462,12 @@ function SessionManager() {
                   variant={current?.id === s.id ? "default" : "outline"}
                   className="h-auto w-full justify-start rounded-2xl p-4 text-left"
                   onClick={() => setSelected(s.id)}
+                  aria-pressed={current?.id === s.id}
                 >
                   <span>
                     <span className="block font-semibold">{s.title}</span>
                     <span className="mt-2 block text-xs">
-                      {s.code} · {s.status} ·{" "}
+                      {s.code} · {s.status === "open" ? "Berlangsung" : s.status === "closed" ? "Ditutup" : "Belum dibuka"} ·{" "}
                       {s.kind === "remedial" ? "Remedial " + s.run_no : "Ujian"}{" "}
                       · {s.submitted}/{s.participants} terkumpul
                     </span>
@@ -469,11 +487,11 @@ function SessionManager() {
             />
           )}
         </div>
-      ) : (
+      ) : !resource.error ? (
         <p className="rounded-xl bg-white p-6 text-sm text-muted">
           Tidak ada sesi pada filter ini.
         </p>
-      )}
+      ) : null}
     </>
   );
 }

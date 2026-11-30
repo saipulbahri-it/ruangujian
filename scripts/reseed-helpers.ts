@@ -62,6 +62,7 @@ const additiveDefaults: Record<string, Record<string, string>> = {
   participants: {
     student_id: "NULL::text",
     source_participant_id: "NULL::text",
+    pin_ciphertext: "NULL::text",
   },
   audit_logs: {
     actor_id: "NULL::text",

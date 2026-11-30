@@ -86,6 +86,13 @@ Profil `qa` memakai PostgreSQL 14 database `ruang_ujian_qa` pada port 55436, buk
 - [x] Lint, typecheck, build dan pemeriksaan diff/rahasia dilakukan sebelum commit; `docs/AKSES.md`, spreadsheet, kartu akses dan `.private/` tidak dimasukkan ke Git.
 - [x] Perbaikan backend pascareview sudah dideploy terpisah ke Edge Function demo versi 7 dan produksi versi 4. Rilis sumber `a205fe2` serta hasil rollout semua env dicatat di [catatan deployment 1 Desember 2026](DEPLOYMENT_20261201.md); push branch sendiri tetap tidak men-deploy Edge.
 
+### Auth/PWA dan informasi versi — perubahan lokal berikutnya
+
+- [x] Implementasi auth bersama, skeleton, fondasi PWA, koordinasi versi dan pemulihan terenkripsi tersedia pada sumber lokal; bukti ada di [AUTH_PWA_VERIFICATION.md](AUTH_PWA_VERIFICATION.md).
+- [x] Panel [identitas versi](BUILD_VERSION.md) membedakan commit frontend dari metadata backend dan menandai sumber yang dimodifikasi/tidak diketahui.
+- [ ] Commit/review rilis fitur ini, deployment frontend/backend dan konfigurasi metadata backend publik pada setiap env.
+- [ ] Uji perangkat fisik Android/iOS, pembaca layar, retensi storage, pilot, beban dan restore backup. Hasil desktop tidak menutup gate ini.
+
 Sesi dimulai sebagai draft. PIN hanya tampil saat dibuat atau diganti, dan disimpan sebagai hash dalam database. Penggantian PIN mencabut sesi login peserta, tetapi mempertahankan jawaban. Finalisasi guru setelah sesi ditutup tidak memasukkan jawaban lokal yang belum diterima server. Arsip JSON, Excel/PDF, akun guru individual dan remedial telah diimplementasikan
 untuk verifikasi lokal/QA. Fitur-fitur tersebut belum menjadi syarat lulus rilis
 produksi sampai migrasi, deploy, backup/restore dan pengujian lingkungan tujuan

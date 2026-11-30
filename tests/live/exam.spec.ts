@@ -3,7 +3,7 @@ import { readFile, mkdir } from "node:fs/promises";
 import postgres from "postgres";
 import { resolveTestDatabaseUrl } from "../../scripts/test-database";
 
-const origin = "http://127.0.0.1:8788";
+const origin = `http://127.0.0.1:${process.env.LIVE_TEST_FRONTEND_PORT ?? 8788}`;
 async function teacherLogin(request: APIRequestContext) {
   const password = (await readFile(".private/teacher-qa.txt", "utf8")).match(
     /Kata sandi: (.+)/,
@@ -251,10 +251,10 @@ test("ujian siswa browser: 40 soal asli, gambar, offline, refresh dan bukti serv
   });
   await page.setViewportSize({ width: 390, height: 1000 });
   await page.goto("/");
-  await page.getByLabel("Kode sesi", { exact: true }).fill(session.code);
-  await page.getByLabel("Nomor peserta", { exact: true }).fill("01");
+  await page.getByLabel("Kode ujian", { exact: true }).fill(session.code);
+  await page.getByLabel("Nomor kamu", { exact: true }).fill("01");
   await page
-    .getByLabel("PIN peserta", { exact: true })
+    .getByLabel("PIN dari guru", { exact: true })
     .fill(session.credentials[0].pin);
   await page.getByRole("button", { name: "Masuk ujian", exact: true }).click();
   await page.getByRole("button", { name: "Mulai ujian", exact: true }).click();
@@ -262,10 +262,13 @@ test("ujian siswa browser: 40 soal asli, gambar, offline, refresh dan bukti serv
     page.getByRole("heading", { name: /Setiap masyarakat/ }),
   ).toBeVisible();
   await page.getByRole("radio").nth(1).check();
-  await expect(page.getByRole("status")).toContainText("Tersinkronisasi", {
+  await expect(page.getByRole("status", { name: "Penyimpanan jawaban" })).toContainText("Jawaban tersimpan", {
     timeout: 15000,
   });
   await page.reload();
+  await expect(page.getByText("Soal 2 dari 40", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Nomor soal", exact: true }).click();
+  await page.getByRole("button", { name: "Soal 1, dijawab", exact: true }).click();
   await expect(page.getByRole("radio").nth(1)).toBeChecked();
   await page.getByRole("button", { name: "Nomor soal", exact: true }).click();
   await page
@@ -273,7 +276,7 @@ test("ujian siswa browser: 40 soal asli, gambar, offline, refresh dan bukti serv
     .click();
   await expect(page.getByRole("img")).toBeVisible();
   await page.getByRole("radio").nth(1).check();
-  await expect(page.getByRole("status")).toContainText("Tersinkronisasi", {
+  await expect(page.getByRole("status", { name: "Penyimpanan jawaban" })).toContainText("Jawaban tersimpan", {
     timeout: 15000,
   });
   await mkdir(".local/qa-live", { recursive: true });
@@ -282,30 +285,28 @@ test("ujian siswa browser: 40 soal asli, gambar, offline, refresh dan bukti serv
     fullPage: true,
   });
   await page.context().setOffline(true);
-  await page.getByLabel("Tandai ragu-ragu").check();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText(
-    /fetch|Server|terkirim|Failed|Network|Koneksi/,
-    { timeout: 15000 },
-  );
+  await page.getByLabel("Aku belum yakin").check();
+  await expect(
+    page.getByRole("main").getByRole("alert").filter({
+      hasText: "Belum tersambung ke internet",
+    }),
+  ).toBeVisible({ timeout: 15000 });
   await page.context().setOffline(false);
-  await page
-    .getByRole("button", { name: "Kirim ulang jawaban", exact: true })
-    .click();
-  await expect(page.getByRole("status")).toContainText("Tersinkronisasi", {
+  await expect(page.getByRole("status", { name: "Penyimpanan jawaban" })).toContainText("Jawaban tersimpan", {
     timeout: 15000,
   });
   await page
-    .getByRole("button", { name: "Tinjau jawaban", exact: true })
+    .getByRole("button", { name: "Periksa jawaban", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Kumpulkan sekarang", exact: true })
+    .getByRole("button", { name: "Kirim sekarang", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Jawaban diterima server", exact: true }),
+    page.getByRole("heading", { name: "Jawabanmu sudah dikirim", exact: true }),
   ).toBeVisible();
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Jawaban diterima server", exact: true }),
+    page.getByRole("heading", { name: "Jawabanmu sudah dikirim", exact: true }),
   ).toBeVisible();
   await page.evaluate(() => {
     const key = Object.keys(localStorage).find((item) =>
@@ -317,6 +318,7 @@ test("ujian siswa browser: 40 soal asli, gambar, offline, refresh dan bukti serv
     localStorage.setItem(key, JSON.stringify(draft));
   });
   await page.reload();
+  await page.getByText("Lihat bukti dan hasil", { exact: true }).click();
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: "Unduh salinan lokal" }).click();
   const download = await downloadPromise;
@@ -349,10 +351,10 @@ test("autosave tidak mematikan textarea atau melepas fokus pengetikan", async ({
     await route.continue();
   });
   await page.goto("/");
-  await page.getByLabel("Kode sesi", { exact: true }).fill(session.code);
-  await page.getByLabel("Nomor peserta", { exact: true }).fill("01");
+  await page.getByLabel("Kode ujian", { exact: true }).fill(session.code);
+  await page.getByLabel("Nomor kamu", { exact: true }).fill("01");
   await page
-    .getByLabel("PIN peserta", { exact: true })
+    .getByLabel("PIN dari guru", { exact: true })
     .fill(session.credentials[0].pin);
   await page.getByRole("button", { name: "Masuk ujian", exact: true }).click();
   await page.getByRole("button", { name: "Mulai ujian", exact: true }).click();
@@ -361,14 +363,14 @@ test("autosave tidak mematikan textarea atau melepas fokus pengetikan", async ({
   const answer = page.getByLabel("Jawabanmu");
   await answer.click();
   await answer.fill("Jawaban awal");
-  await expect(page.getByRole("status")).toContainText("Mengirim jawaban…", {
+  await expect(page.getByRole("status", { name: "Penyimpanan jawaban" })).toContainText("Sedang menyimpan jawaban…", {
     timeout: 5000,
   });
   await expect(answer).toBeEnabled();
   await expect(answer).toBeFocused();
   await page.keyboard.type(" — masih bisa diketik");
   await expect(answer).toHaveValue("Jawaban awal — masih bisa diketik");
-  await expect(page.getByRole("status")).toContainText("Tersinkronisasi", {
+  await expect(page.getByRole("status", { name: "Penyimpanan jawaban" })).toContainText("Jawaban tersimpan", {
     timeout: 15000,
   });
   await expect(answer).toBeFocused();

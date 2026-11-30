@@ -1,5 +1,7 @@
 # Checklist UI/UX Tailwind
 
+Untuk ujian peserta SD di ponsel, gunakan [temuan dan task plan darurat](UI_UX_PESERTA_SD_TASK_PLAN.md) sebagai prioritas. Bukti iterasi sebelumnya di bawah tidak menggantikan smoke test versi perbaikan.
+
 Rencana tindak lanjut audit terbaru berada di [task plan redesign UI/UX](UI_UX_REDESIGN_PLAN.md). Tanda selesai di bawah mencatat hasil iterasi sebelumnya dan perlu diuji ulang untuk setiap layar yang berubah.
 
 Pemeriksaan iterasi 1 pada 30 November 2026: Chrome desktop dan viewport mobile emulasi. Checklist ini mencakup alur demo lokal.

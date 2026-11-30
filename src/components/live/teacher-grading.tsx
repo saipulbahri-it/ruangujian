@@ -12,9 +12,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { TeacherSelect } from "./teacher-select";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { TeacherAttempt, ManualScore } from "@/lib/live-types";
+import {
+  isUpdateLocked,
+  publishExamUpdateSafety,
+  useExamUpdateSafety,
+} from "@/components/pwa/exam-update-safety";
 
 function GradeContainer({
   embedded,
@@ -47,6 +53,7 @@ function GradeContainer({
       returnFocus={returnFocus}
       title={title}
       onClose={onClose}
+      scrollBody={false}
       className="flex max-h-[calc(100dvh-1rem)] flex-col gap-4 overflow-y-auto p-4 sm:max-w-5xl sm:p-6"
     >
       {children}
@@ -95,6 +102,10 @@ export function GradePanel({
   const [selected, setSelected] = useState(firstUnmarked?.id ?? "");
   const titleRef = useRef<HTMLHeadingElement>(null);
   const dirty = JSON.stringify(manual) !== JSON.stringify(saved);
+  const { updateLocked } = useExamUpdateSafety({
+    activeExam: false,
+    unsentDrafts: dirty,
+  });
   const editable = !!data.submitted_at && !published && !data.published;
   const unmarked = written.filter((q) => manual[q.id]?.score == null).length;
   const visible = data.questions.filter(
@@ -160,18 +171,26 @@ export function GradePanel({
     else onClose();
   }
   function change(id: string, value: Partial<ManualScore>) {
-    setMessage("");
-    setManual((current) => ({
-      ...current,
+    if (busy || updateLocked || isUpdateLocked()) return;
+    const next = {
+      ...manual,
       [id]: {
-        score: current[id]?.score ?? null,
-        note: current[id]?.note ?? "",
+        score: manual[id]?.score ?? null,
+        note: manual[id]?.note ?? "",
         ...value,
       },
-    }));
+    };
+    // Publish synchronously before a keystroke creates an unsaved draft so a
+    // worker update cannot win the gap before React's effect runs.
+    publishExamUpdateSafety({
+      activeExam: false,
+      unsentDrafts: JSON.stringify(next) !== JSON.stringify(saved),
+    });
+    setMessage("");
+    setManual(next);
   }
   async function save() {
-    if (busy) return;
+    if (busy || updateLocked || isUpdateLocked()) return;
     const invalid = written.find((q) => {
       const score = manual[q.id]?.score;
       return (
@@ -191,6 +210,7 @@ export function GradePanel({
     setMessage("");
     try {
       await onSave(manual);
+      publishExamUpdateSafety({ activeExam: false, unsentDrafts: false });
       setSaved(manual);
       setMessage("Koreksi diterima server.");
     } catch (e) {
@@ -204,6 +224,7 @@ export function GradePanel({
     }
   }
   async function finalize() {
+    if (busy || updateLocked || isUpdateLocked()) return;
     setBusy(true);
     setError("");
     try {
@@ -233,6 +254,12 @@ export function GradePanel({
           }
         >
           <div className="shrink-0 space-y-3 pb-4">
+            {updateLocked && (
+              <p role="status" className="text-sm text-muted-foreground">
+                Menerapkan pembaruan aplikasi. Perubahan koreksi dinonaktifkan
+                sementara.
+              </p>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm text-muted-foreground">
                 Skor PG otomatis:{" "}
@@ -241,7 +268,7 @@ export function GradePanel({
                 </strong>
               </p>
               <Badge
-                variant="secondary"
+                variant={unmarked ? "warning" : "success"}
                 className="h-auto max-w-full whitespace-normal leading-relaxed"
               >
                 {unmarked} soal tertulis belum dinilai
@@ -264,7 +291,7 @@ export function GradePanel({
                   <Button
                     variant="outline"
                     className="mt-3 w-fit"
-                    disabled={busy}
+                    disabled={busy || updateLocked}
                     onClick={finalize}
                   >
                     Finalisasi jawaban server
@@ -284,12 +311,10 @@ export function GradePanel({
           <div className="grid min-h-0 flex-1 gap-4 pb-4 md:overflow-y-auto md:grid-cols-[12rem_minmax(0,1fr)]">
             <aside aria-label="Navigasi koreksi" className="min-w-0 space-y-3">
               <Label htmlFor="grade-filter">Tampilkan soal</Label>
-              <select
+              <TeacherSelect
                 id="grade-filter"
-                className="field rounded-full border-control bg-input/20"
                 value={filter}
-                onChange={(e) => {
-                  const value = e.target.value;
+                onValueChange={(value) => {
                   setFilter(value);
                   const first = data.questions.find(
                     (q) =>
@@ -299,11 +324,12 @@ export function GradePanel({
                   );
                   if (first) setSelected(first.id);
                 }}
-              >
-                <option value="written">Soal tertulis</option>
-                <option value="pending">Belum dinilai</option>
-                <option value="all">Semua soal</option>
-              </select>
+                options={[
+                  { value: "written", label: "Soal tertulis" },
+                  { value: "pending", label: "Belum dinilai" },
+                  { value: "all", label: "Semua soal" },
+                ]}
+              />
               <div
                 className="flex flex-wrap gap-2"
                 role="group"
@@ -394,7 +420,7 @@ export function GradePanel({
                         min={0}
                         max={question.maxScore}
                         step="0.5"
-                        disabled={!editable || busy}
+                        disabled={!editable || busy || updateLocked}
                         value={manual[question.id]?.score ?? ""}
                         placeholder="Belum dinilai"
                         onChange={(e) =>
@@ -417,7 +443,7 @@ export function GradePanel({
                       <Textarea
                         id={`note-${question.id}`}
                         maxLength={1000}
-                        disabled={!editable || busy}
+                        disabled={!editable || busy || updateLocked}
                         value={manual[question.id]?.note ?? ""}
                         onChange={(e) =>
                           change(question.id, { note: e.target.value })
@@ -491,7 +517,9 @@ export function GradePanel({
                 </Button>
               </div>
               <Button
-                disabled={!editable || busy || !dirty || hasConflict}
+                disabled={
+                  !editable || busy || updateLocked || !dirty || hasConflict
+                }
                 onClick={save}
               >
                 <Save aria-hidden="true" />
@@ -526,6 +554,7 @@ export function GradePanel({
               .map((q) => (
                 <fieldset
                   key={q.id}
+                  disabled={updateLocked}
                   className="space-y-3 rounded-xl border border-border p-4"
                 >
                   <legend className="font-semibold">Soal {q.number}</legend>
@@ -559,7 +588,9 @@ export function GradePanel({
           </div>
           <Button
             className="mt-5"
+            disabled={updateLocked}
             onClick={() => {
+              if (updateLocked || isUpdateLocked()) return;
               const merged = { ...latest.manual };
               for (const q of written) {
                 if (
@@ -572,6 +603,11 @@ export function GradePanel({
                 if (!serverChanged || choices[q.id] === "mine")
                   merged[q.id] = manual[q.id];
               }
+              publishExamUpdateSafety({
+                activeExam: false,
+                unsentDrafts:
+                  JSON.stringify(merged) !== JSON.stringify(latest.manual),
+              });
               setManual(merged);
               setSaved(latest.manual);
               onAcceptLatest?.(latest);
@@ -602,7 +638,14 @@ export function GradePanel({
             </Button>
             <Button
               variant="destructive"
+              disabled={updateLocked}
               onClick={() => {
+                if (updateLocked || isUpdateLocked()) return;
+                publishExamUpdateSafety({
+                  activeExam: false,
+                  unsentDrafts: false,
+                });
+                setManual(saved);
                 allowLeave.current = true;
                 if (pendingLeave) {
                   pendingLeave.click();

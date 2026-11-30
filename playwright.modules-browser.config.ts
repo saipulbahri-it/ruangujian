@@ -24,7 +24,7 @@ export default defineConfig({
     },
     {
       command:
-        "npx wrangler pages dev out --ip 127.0.0.1 --port 3122 --binding SUPABASE_API_URL=http://127.0.0.1:8793",
+        "npx wrangler pages dev out --ip 127.0.0.1 --port 3122 --inspector-port 9243 --persist-to .wrangler/state-modules-test --binding SUPABASE_API_URL=http://127.0.0.1:8793",
       url: "http://127.0.0.1:3122",
       reuseExistingServer: false,
     },

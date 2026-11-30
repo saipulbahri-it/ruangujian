@@ -176,6 +176,12 @@ const shapes: Record<string, Shape> = {
     indexes: [],
     foreignKeys: [],
   },
+  "20261201040000": {
+    tables: [],
+    columns: { participants: "pin_ciphertext:text" },
+    indexes: [],
+    foreignKeys: [],
+  },
 };
 
 const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;

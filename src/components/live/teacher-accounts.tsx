@@ -1,6 +1,10 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { TeacherModuleShell, useTeacherIdentity } from "./teacher-module-shell";
+import {
+  TeacherModuleSkeleton,
+  TeacherResourceRetry,
+} from "./teacher-skeleton";
 import { AppDialog } from "./app-dialog";
 import { useTeacherResource } from "@/lib/teacher-resource";
 import { liveApi } from "@/lib/live-api";
@@ -9,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { TeacherSelect } from "./teacher-select";
 import {
   Table,
   TableHeader,
@@ -83,13 +88,29 @@ function AccountManager() {
         </p>
       </CardHeader>
       <CardContent>
-        {error || accounts.error ? (
+        {error || accounts.error || classes.error ? (
           <Alert variant="destructive">
-            <AlertDescription>{error || accounts.error}</AlertDescription>
+            <AlertDescription>
+              {error || accounts.error || classes.error}
+              {accounts.error && (
+                <TeacherResourceRetry
+                  onRetry={accounts.reload}
+                  loading={accounts.loading}
+                  label="Coba muat akun lagi"
+                />
+              )}
+              {classes.error && (
+                <TeacherResourceRetry
+                  onRetry={classes.reload}
+                  loading={classes.loading}
+                  label="Coba muat kelas lagi"
+                />
+              )}
+            </AlertDescription>
           </Alert>
         ) : null}
-        {accounts.loading ? (
-          <p role="status">Memuat akun…</p>
+        {accounts.loading && !accounts.data ? (
+          <TeacherModuleSkeleton variant="table" label="Memuat akun…" />
         ) : (
           <Table>
             <TableHeader>
@@ -121,7 +142,7 @@ function AccountManager() {
                           .join(", ")}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={a.active ? "default" : "secondary"}>
+                    <Badge variant={a.active ? "success" : "neutral"}>
                       {a.active ? "Aktif" : "Nonaktif"}
                     </Badge>
                   </TableCell>
@@ -147,6 +168,12 @@ function AccountManager() {
           >
             <form onSubmit={save} className="space-y-4">
               <fieldset disabled={busy} className="space-y-4">
+                {classes.loading && !classes.data && (
+                  <TeacherModuleSkeleton
+                    variant="summary"
+                    label="Memuat kelas penugasan…"
+                  />
+                )}
                 <div className="space-y-2">
                   <Label htmlFor="account-name">Nama guru</Label>
                   <Input
@@ -199,20 +226,20 @@ function AccountManager() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="account-role">Peran</Label>
-                  <select
+                  <TeacherSelect
                     id="account-role"
-                    className="field"
                     value={draft.role}
-                    onChange={(e) =>
+                    onValueChange={(value) =>
                       setDraft({
                         ...draft,
-                        role: e.target.value as Account["role"],
+                        role: value as Account["role"],
                       })
                     }
-                  >
-                    <option value="teacher">Guru dengan penugasan</option>
-                    <option value="admin">Administrator seluruh kelas</option>
-                  </select>
+                    options={[
+                      { value: "teacher", label: "Guru dengan penugasan" },
+                      { value: "admin", label: "Administrator seluruh kelas" },
+                    ]}
+                  />
                 </div>
                 <Label>
                   <input
@@ -237,25 +264,21 @@ function AccountManager() {
                         <Label htmlFor={"assign-class-" + i}>
                           Kelas {i + 1}
                         </Label>
-                        <select
+                        <TeacherSelect
                           id={"assign-class-" + i}
-                          className="field"
                           value={a.classroom}
-                          onChange={(e) =>
+                          onValueChange={(value) =>
                             setDraft({
                               ...draft,
                               assignments: draft.assignments.map((x, n) =>
                                 n === i
-                                  ? { ...x, classroom: e.target.value }
+                                  ? { ...x, classroom: value }
                                   : x,
                               ),
                             })
                           }
-                        >
-                          {classes.data?.map((c) => (
-                            <option key={c.id}>{c.id}</option>
-                          ))}
-                        </select>
+                          options={(classes.data ?? []).map((c) => ({ value: c.id, label: c.id }))}
+                        />
                         <Label htmlFor={"assign-subject-" + i}>
                           Mata pelajaran {i + 1}
                         </Label>
@@ -506,12 +529,19 @@ function AccountWorkspace() {
         </CardHeader>
         <CardContent>
           {logs.error && (
-            <p role="alert" className="text-danger">
-              {logs.error}
-            </p>
+            <Alert variant="destructive">
+              <AlertDescription>
+                {logs.error}
+                <TeacherResourceRetry
+                  onRetry={logs.reload}
+                  loading={logs.loading}
+                  label="Coba muat riwayat lagi"
+                />
+              </AlertDescription>
+            </Alert>
           )}
-          {logs.loading ? (
-            <p role="status">Memuat riwayat…</p>
+          {logs.loading && !logs.data ? (
+            <TeacherModuleSkeleton variant="table" label="Memuat riwayat…" />
           ) : (
             <Table>
               <TableHeader>
@@ -549,7 +579,7 @@ function AccountWorkspace() {
               </TableBody>
             </Table>
           )}
-          {!logs.loading && (
+          {logs.data && (
             <nav
               aria-label="Halaman riwayat"
               className="mt-4 flex flex-wrap items-center gap-3"

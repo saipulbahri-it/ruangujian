@@ -20,11 +20,41 @@
 }
 
 @layer base {
+  :root {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-screen-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+  }
+  html {
+    background-color: var(--color-forest);
+    scrollbar-gutter: stable;
+  }
+  html::before,
+  html::after {
+    content: "";
+    position: fixed;
+    inset-inline: 0;
+    z-index: 100;
+    pointer-events: none;
+    background-color: var(--color-forest);
+  }
+  html::before {
+    top: 0;
+    height: var(--safe-top);
+  }
+  html::after {
+    bottom: 0;
+    height: var(--safe-bottom);
+  }
   * {
     @apply border-border outline-ring/50;
   }
   body {
     @apply bg-paper font-sans text-ink antialiased;
+    margin: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    min-height: var(--safe-screen-height);
   }
   button,
   a,
@@ -61,6 +91,12 @@
   h2,
   h3 {
     text-wrap: balance;
+  }
+}
+
+@layer utilities {
+  body > .min-h-dvh {
+    min-height: var(--safe-screen-height);
   }
 }
 
@@ -146,6 +182,19 @@ progress::-moz-progress-bar {
   --border: #d8e1d9;
   --input: #d8e1d9;
   --ring: #367d66;
+  /* Status colors carry meaning; the accompanying badge text remains required. */
+  --status-success: #dcfce7;
+  --status-success-foreground: #166534;
+  --status-success-border: #a7e0b7;
+  --status-info: #dbeafe;
+  --status-info-foreground: #1e40af;
+  --status-info-border: #93c5fd;
+  --status-warning: #fef3c7;
+  --status-warning-foreground: #854d0e;
+  --status-warning-border: #fcd34d;
+  --status-neutral: #f1f5f9;
+  --status-neutral-foreground: #475569;
+  --status-neutral-border: #cbd5e1;
   --chart-1: oklch(0.872 0.007 219.6);
   --chart-2: oklch(0.56 0.021 213.5);
   --chart-3: oklch(0.45 0.017 213.2);
@@ -181,6 +230,18 @@ progress::-moz-progress-bar {
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-status-success: var(--status-success);
+  --color-status-success-foreground: var(--status-success-foreground);
+  --color-status-success-border: var(--status-success-border);
+  --color-status-info: var(--status-info);
+  --color-status-info-foreground: var(--status-info-foreground);
+  --color-status-info-border: var(--status-info-border);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-foreground: var(--status-warning-foreground);
+  --color-status-warning-border: var(--status-warning-border);
+  --color-status-neutral: var(--status-neutral);
+  --color-status-neutral-foreground: var(--status-neutral-foreground);
+  --color-status-neutral-border: var(--status-neutral-border);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);

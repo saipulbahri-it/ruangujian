@@ -1,21 +1,20 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import Link from "next/link";
 import {
   BookOpen,
   CheckCircle2,
   Clock3,
-  LogOut,
   MoreHorizontal,
   Plus,
   RefreshCw,
   Search,
   Users,
 } from "lucide-react";
-import { Logo } from "../shell";
-import { TeacherNav } from "./teacher-nav";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { TeacherHeader } from "./teacher-header";
+import { TeacherSelect } from "./teacher-select";
+import { SessionAccessCardsButton } from "./access-cards-dialog";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -65,6 +64,7 @@ const statusLabels: Record<string, string> = {
   "needs-finalize": "Perlu finalisasi",
   working: "Mengerjakan",
 };
+const statusVariants = { submitted: "success", "not-started": "neutral", "needs-finalize": "warning", working: "info" } as const;
 
 export function TeacherWorkspace({
   exams,
@@ -180,7 +180,7 @@ export function TeacherWorkspace({
     const key = participantStatus(p, closed);
     return (
       <Badge
-        variant={key === "submitted" ? "default" : "secondary"}
+        variant={statusVariants[key]}
         className="h-auto min-h-6 whitespace-normal"
       >
         {statusLabels[key]}
@@ -211,23 +211,7 @@ export function TeacherWorkspace({
       >
         Lewati navigasi
       </a>
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8">
-          <Logo />
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href="/" className={buttonVariants({ variant: "ghost" })}>
-              Halaman peserta
-            </Link>
-            <Button variant="outline" disabled={busy} onClick={onLogout}>
-              <LogOut aria-hidden="true" />
-              Keluar guru
-            </Button>
-          </div>
-        </div>
-      </header>
-      <div className="mx-auto max-w-7xl">
-        <TeacherNav />
-      </div>
+      <TeacherHeader name={teacherName} busy={busy} onLogout={onLogout} />
       <main
         id="konten"
         tabIndex={-1}
@@ -241,10 +225,12 @@ export function TeacherWorkspace({
               Kelas IV-A · SDN 53 Banda Aceh
             </p>
           </div>
-          <Button disabled={busy || !exams.length} onClick={onCreate}>
-            <Plus aria-hidden="true" />
-            Buat sesi ujian
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <Button disabled={busy || !exams.length} onClick={onCreate}>
+              <Plus aria-hidden="true" />
+              Buat sesi ujian
+            </Button>
+          </div>
         </div>
         {error && (
           <Alert variant="destructive">
@@ -262,28 +248,23 @@ export function TeacherWorkspace({
                   >
                     Sesi ujian
                   </label>
-                  <select
+                  <TeacherSelect
                     id="select-live-session"
                     value={selected}
-                    onChange={(e) => resetSearch(e.target.value)}
-                    className="field rounded-full border-control bg-input/20"
-                  >
-                    {sessions.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.code} — {s.title}
-                      </option>
-                    ))}
-                  </select>
+                    onValueChange={resetSearch}
+                    options={sessions.map((s) => ({ value: s.id, label: `${s.code} · ${s.title}` }))}
+                  />
                 </div>
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary">
+                <div className="flex flex-wrap items-center gap-2">
+                  {session && <SessionAccessCardsButton key={session.id} session={session} />}
+                  <Badge variant={session?.status === "open" ? "info" : session?.status === "closed" ? "neutral" : "warning"}>
                     {session?.status === "open"
                       ? "Sedang dibuka"
                       : session?.status === "closed"
                         ? "Ditutup"
                         : "Belum dibuka"}
                   </Badge>
-                  <Badge variant="outline">
+                  <Badge variant={session?.published ? "success" : "warning"}>
                     {session?.published ? "Hasil terbit" : "Hasil belum terbit"}
                   </Badge>
                 </div>
@@ -393,22 +374,23 @@ export function TeacherWorkspace({
                       className="pl-10"
                     />
                   </div>
-                  <select
+                  <TeacherSelect
                     aria-label="Filter status peserta"
-                    className="field w-full rounded-full border-control bg-input/20 sm:w-auto"
+                    className="w-full sm:w-56"
                     value={filter}
-                    onChange={(e) => {
-                      setFilter(e.target.value);
+                    onValueChange={(value) => {
+                      setFilter(value);
                       setPageIndex(0);
                     }}
-                  >
-                    <option value="all">Semua status</option>
-                    <option value="waiting">Belum mengumpulkan</option>
-                    <option value="not-started">Belum mulai</option>
-                    <option value="working">Mengerjakan</option>
-                    <option value="needs-finalize">Perlu finalisasi</option>
-                    <option value="submitted">Terkumpul</option>
-                  </select>
+                    options={[
+                      { value: "all", label: "Semua status" },
+                      { value: "waiting", label: "Belum mengumpulkan" },
+                      { value: "not-started", label: "Belum mulai" },
+                      { value: "working", label: "Mengerjakan" },
+                      { value: "needs-finalize", label: "Perlu finalisasi" },
+                      { value: "submitted", label: "Terkumpul" },
+                    ]}
+                  />
                 </div>
               </CardHeader>
               <CardContent>

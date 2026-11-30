@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   outputDir: "test-results/demo",
   testDir: "./tests",
-  testIgnore: ["**/live/**", "**/teacher/**", "**/modules/**"],
+  testIgnore: ["**/live/**", "**/teacher/**", "**/modules/**", "**/pwa/**", "**/access-cards/**"],
   fullyParallel: true,
   workers: 2,
   use: { baseURL: "http://127.0.0.1:3100", trace: "retain-on-failure" },

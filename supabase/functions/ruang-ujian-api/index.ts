@@ -51,7 +51,11 @@ Deno.serve(async (request) => {
       DB: new Database(connection,connection),
       APP_ORIGIN: config.app_origin,
       AUTH_SECRET: config.auth_secret,
+      ACCESS_CARD_KEY: Deno.env.get("ACCESS_CARD_KEY"),
       TEACHER_PASSWORD_HASH: config.teacher_password_hash,
+      APP_VERSION: Deno.env.get("APP_VERSION"),
+      APP_COMMIT_SHA: Deno.env.get("APP_COMMIT_SHA"),
+      APP_BUILD_ID: Deno.env.get("APP_BUILD_ID"),
     });
   } catch {
     console.error(JSON.stringify({ event: "backend.unavailable" }));

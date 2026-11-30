@@ -5,10 +5,38 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { AuthShell, PasswordVisibilityIcon } from "./auth-shell";
 import { liveApi, LiveApiError } from "@/lib/live-api";
+import { sessionCodeFromSearch } from "@/lib/exam-link";
+
+function SessionCodeInput({ error, code = "" }: { error: boolean; code?: string }) {
+  return (
+    <>
+      <Input
+        id="session-code"
+        name="session"
+        required
+        maxLength={40}
+        defaultValue={code}
+        autoCapitalize="characters"
+        autoCorrect="off"
+        spellCheck={false}
+        autoComplete="off"
+        className="min-h-12 rounded-xl border-control bg-white px-4 py-3 text-ink placeholder:text-muted disabled:bg-paper disabled:text-muted uppercase"
+        placeholder="Kode dari guru"
+        aria-describedby={[error ? "join-error" : "", code ? "qr-session-help" : ""].filter(Boolean).join(" ") || undefined}
+      />
+      {code && <p id="qr-session-help" className="mt-2 text-sm text-muted">Kode ujian sudah terisi dari QR. Isi nomor dan PIN pada kartumu.</p>}
+    </>
+  );
+}
+
+function QrSessionCodeInput({ error }: { error: boolean }) {
+  const params = useSearchParams();
+  return <SessionCodeInput error={error} code={sessionCodeFromSearch(params)} />;
+}
 
 export function JoinExam() {
   const router = useRouter();
@@ -38,9 +66,11 @@ export function JoinExam() {
       setError(
         e instanceof LiveApiError && e.code === "NETWORK_ERROR"
           ? "Belum terhubung. Periksa koneksi internetmu, lalu coba lagi."
-          : e instanceof Error
-            ? e.message
-            : "Belum dapat masuk. Coba lagi.",
+          : e instanceof LiveApiError && e.status === 401
+            ? "Kode, nomor, atau PIN belum cocok. Periksa kartu dari guru, ya."
+            : e instanceof LiveApiError && e.code === "SESSION_NOT_STARTED"
+              ? "Ujian belum dimulai. Tunggu arahan dari gurumu, ya."
+              : "Belum bisa masuk. Coba lagi atau panggil gurumu.",
       );
     } finally {
       setBusy(false);
@@ -57,7 +87,7 @@ export function JoinExam() {
           </p>
           <ol className="mt-4 list-decimal space-y-3 pl-5 text-sm leading-relaxed">
             <li>
-              Masukkan kode sesi dan nomor peserta sesuai kartu akses, termasuk
+              Isi kode ujian dan nomormu sesuai kartu dari guru, termasuk
               angka nol di awal nomor.
             </li>
             <li>
@@ -87,13 +117,13 @@ export function JoinExam() {
             id="join-title"
             className="text-[1.55rem] font-bold leading-snug tracking-tight sm:text-[1.65rem]"
           >
-            Masuk sebagai peserta
+            Ayo masuk ujian
           </h2>
           <p
             id="join-description"
             className="mx-auto mt-3 max-w-xs text-sm leading-relaxed text-[#56665e]"
           >
-            Gunakan kode sesi dan PIN yang diberikan oleh gurumu.
+            Isi sesuai kartu yang diberikan gurumu.
           </p>
         </div>
         <form
@@ -112,39 +142,30 @@ export function JoinExam() {
                 className="mb-2 block text-sm font-semibold"
                 htmlFor="session-code"
               >
-                Kode sesi
+                Kode ujian
               </Label>
-              <Input
-                id="session-code"
-                name="session"
-                required
-                maxLength={40}
-                autoCapitalize="characters"
-                autoCorrect="off"
-                spellCheck={false}
-                autoComplete="off"
-                className="min-h-12 rounded-xl border-control bg-white px-4 py-3 text-ink placeholder:text-muted disabled:bg-paper disabled:text-muted uppercase"
-                placeholder="Masukkan kode sesi"
-                aria-describedby={error ? "join-error" : undefined}
-              />
+              <Suspense fallback={<SessionCodeInput error={!!error} />}>
+                <QrSessionCodeInput error={!!error} />
+              </Suspense>
             </div>
             <div>
               <Label
                 className="mb-2 block text-sm font-semibold"
                 htmlFor="participant-code"
               >
-                Nomor peserta
+                Nomor kamu
               </Label>
               <Input
                 id="participant-code"
                 name="participant"
                 type="text"
+                inputMode="numeric"
                 required
                 maxLength={20}
                 autoComplete="username"
                 spellCheck={false}
                 className="min-h-12 rounded-xl border-control bg-white px-4 py-3 text-ink placeholder:text-muted disabled:bg-paper disabled:text-muted"
-                placeholder="Nomor pada kartu akses"
+                placeholder="Nomor pada kartu"
                 aria-describedby={error ? "join-error" : undefined}
               />
             </div>
@@ -153,7 +174,7 @@ export function JoinExam() {
                 className="mb-2 block text-sm font-semibold"
                 htmlFor="participant-pin"
               >
-                PIN peserta
+                PIN dari guru
               </Label>
               <div className="relative">
                 <Input
@@ -201,7 +222,7 @@ export function JoinExam() {
             disabled={busy}
             className="mt-6 flex min-h-12 w-full items-center justify-center rounded-full bg-forest px-5 py-3 text-sm font-bold text-white hover:bg-leaf active:bg-forest disabled:bg-line disabled:text-muted disabled:opacity-100"
           >
-            {busy ? "Memeriksa akses…" : "Masuk ujian"}
+            {busy ? "Sebentar, ya…" : "Masuk ujian"}
           </Button>
         </form>
         <p className="mt-4 text-center text-xs leading-relaxed text-[#56665e]">

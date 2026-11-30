@@ -1,6 +1,11 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { TeacherModuleShell, useTeacherIdentity } from "./teacher-module-shell";
+import { TeacherSelect } from "./teacher-select";
+import {
+  TeacherModuleSkeleton,
+  TeacherResourceRetry,
+} from "./teacher-skeleton";
 import { useTeacherResource } from "@/lib/teacher-resource";
 import { liveApi } from "@/lib/live-api";
 import {
@@ -83,19 +88,18 @@ function StudentMaster() {
         <CardContent className="flex flex-wrap items-end gap-4 py-4">
           <div className="space-y-2">
             <Label htmlFor="master-class">Kelas</Label>
-            <select
+            {classes.loading && !classes.data && (
+              <TeacherModuleSkeleton variant="summary" label="Memuat kelas…" />
+            )}
+            <TeacherSelect
               id="master-class"
-              className="field"
               value={classroom}
-              onChange={(e) => {
-                setClassroom(e.target.value);
+              onValueChange={(value) => {
+                setClassroom(value);
                 setPreview([]);
               }}
-            >
-              {classes.data?.map((c) => (
-                <option key={c.id}>{c.id}</option>
-              ))}
-            </select>
+              options={(classes.data ?? []).map((c) => ({ value: c.id, label: c.id }))}
+            />
           </div>
           <Input
             aria-label="Cari siswa master"
@@ -144,6 +148,20 @@ function StudentMaster() {
         <Alert variant="destructive">
           <AlertDescription>
             {error || students.error || classes.error}
+            {students.error && (
+              <TeacherResourceRetry
+                onRetry={students.reload}
+                loading={students.loading}
+                label="Coba muat siswa lagi"
+              />
+            )}
+            {classes.error && (
+              <TeacherResourceRetry
+                onRetry={classes.reload}
+                loading={classes.loading}
+                label="Coba muat kelas lagi"
+              />
+            )}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -257,8 +275,8 @@ function StudentMaster() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {students.loading ? (
-            <p role="status">Memuat siswa…</p>
+          {students.loading && !students.data ? (
+            <TeacherModuleSkeleton variant="table" label="Memuat siswa…" />
           ) : (
             <Table>
               <TableHeader>

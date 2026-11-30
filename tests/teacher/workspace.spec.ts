@@ -55,6 +55,15 @@ async function mockTeacher(page: Page, archivedFirst = false) {
       authorized = false;
       return route.fulfill({ json: { ok: true } });
     }
+    if (path === "/api/teacher/me")
+      return route.fulfill({
+        json: {
+          id: null,
+          name: "Ibu Nadia Karlina, S.Pd., Gr.",
+          role: "admin",
+          assignments: [],
+        },
+      });
     if (path.startsWith("/api/media/"))
       return route.fulfill({
         contentType: "image/svg+xml",
@@ -230,13 +239,26 @@ async function inspectFirst(page: Page) {
   ).toBeVisible();
 }
 
+test("draft koreksi memblokir pembaruan PWA sampai server menerima simpan", async ({ page }) => {
+  await mockTeacher(page);
+  await inspectFirst(page);
+  await page.getByLabel("Skor soal 31 (0–5)", { exact: true }).fill("4");
+  const safety = () => page.evaluate(() => JSON.parse(
+    sessionStorage.getItem("ruang-ujian:pwa:exam-safety:v1") ?? "null",
+  ));
+  await expect.poll(async () => (await safety())?.unsentDrafts).toBe(true);
+  await page.getByRole("button", { name: "Simpan koreksi ke server", exact: true }).click();
+  await expect.poll(async () => (await safety())?.unsentDrafts).toBe(false);
+});
+
 test("monitoring: pencarian, filter dan refresh mempertahankan konteks", async ({
   page,
 }) => {
   await mockTeacher(page);
   await page
     .getByRole("combobox", { name: "Filter status peserta" })
-    .selectOption("waiting");
+    .click();
+  await page.getByRole("option", { name: "Belum mengumpulkan", exact: true }).click();
   await expect(
     page.getByText("Menampilkan 8 dari 32 peserta", { exact: true }),
   ).toBeVisible();
@@ -250,7 +272,7 @@ test("monitoring: pencarian, filter dan refresh mempertahankan konteks", async (
   await expect(page.getByRole("searchbox")).toHaveValue("32");
   await expect(
     page.getByRole("combobox", { name: "Filter status peserta" }),
-  ).toHaveValue("waiting");
+  ).toContainText("Belum mengumpulkan");
   await page.getByRole("searchbox").fill("tidak-ada");
   await expect(
     page.getByText("Peserta tidak ditemukan", { exact: true }),
@@ -546,8 +568,10 @@ test("monitoring memilih sesi aktif ketika sesi terbaru diarsipkan", async ({
   await mockTeacher(page, true);
   await expect(
     page.getByRole("combobox", { name: "Sesi ujian", exact: true }),
-  ).toHaveValue("s1");
+  ).toContainText("CONTOH01");
+  await page.getByRole("combobox", { name: "Sesi ujian", exact: true }).click();
   await expect(page.getByRole("option", { name: /ARSIP001/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(
     page
       .getByRole("button", { name: "Tindakan Siswa Contoh 1", exact: true })

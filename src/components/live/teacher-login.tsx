@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEventHandler } from "react";
 import { AuthShell, PasswordVisibilityIcon } from "./auth-shell";
+import { TeacherAuthSkeleton } from "./teacher-skeleton";
 
 export function TeacherLogin({
   ready,
@@ -27,6 +28,8 @@ export function TeacherLogin({
   useEffect(() => {
     if (ready && error) errorRef.current?.focus();
   }, [ready, error]);
+
+  if (!ready) return <TeacherAuthSkeleton />;
 
   return (
     <AuthShell

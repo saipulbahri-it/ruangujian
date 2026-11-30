@@ -5,7 +5,8 @@ import { runTrackedMigrations } from "../../scripts/migration-history.ts";
 const baseline = "20261130105201";
 const modules = "20261130151245";
 const schedule = "20261130170000";
-const versions = [baseline, modules, schedule];
+const accessCards = "20261201040000";
+const versions = [baseline, modules, schedule, accessCards];
 
 /**
  * Pure catalog/query double: never opens a database. Invariant names come from
@@ -66,7 +67,7 @@ test("fresh schema: apply every migration and record it in the same locked trans
   const db = catalog();
   await runTrackedMigrations(db.query);
   expect([...db.history]).toEqual(versions);
-  expect(db.writes).toHaveLength(3);
+  expect(db.writes).toHaveLength(versions.length);
   for (const sql of db.writes) {
     expect(sql.trim()).toMatch(/^BEGIN;/);
     expect(sql).toContain("pg_advisory_xact_lock(20261130,105201)");

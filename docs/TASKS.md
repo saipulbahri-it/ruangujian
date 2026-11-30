@@ -1,5 +1,7 @@
 # Task plan pengembangan
 
+Prioritas menjelang ujian pagi: [temuan dan task plan darurat UI/UX peserta SD](UI_UX_PESERTA_SD_TASK_PLAN.md). Kerjakan SD-01–SD-07 sebelum rilis perbaikan; status selesai wajib berdasarkan pengujian ulang, bukan checklist iterasi lama.
+
 Iterasi 1: fondasi aplikasi dan alur interaktif lokal. Semua data contoh diberi label demo; tidak memakai bank soal lokal atau data siswa asli. Penyelesaian iterasi ini belum berarti MVP produksi selesai.
 
 ## Iterasi 1 — selesai

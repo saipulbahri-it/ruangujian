@@ -2,6 +2,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { TeacherModuleShell } from "./teacher-module-shell";
+import { TeacherSelect } from "./teacher-select";
+import { useTeacherSessionSelection } from "./teacher-session-route";
+import {
+  TeacherModuleSkeleton,
+  TeacherResourceRetry,
+} from "./teacher-skeleton";
 import { useTeacherResource } from "@/lib/teacher-resource";
 import type { ManagedSession } from "./teacher-sessions";
 import type { SessionReport, ResultRow } from "@/lib/teacher-types";
@@ -109,7 +115,16 @@ function SessionResults({ sessionId }: { sessionId: string }) {
       <CardContent className="space-y-4">
         {error || report.error ? (
           <Alert variant="destructive">
-            <AlertDescription>{error || report.error}</AlertDescription>
+            <AlertDescription>
+              {error || report.error}
+              {report.error && (
+                <TeacherResourceRetry
+                  onRetry={report.reload}
+                  loading={report.loading}
+                  label="Coba muat hasil lagi"
+                />
+              )}
+            </AlertDescription>
           </Alert>
         ) : null}
         <div className="flex flex-wrap gap-3">
@@ -120,16 +135,17 @@ function SessionResults({ sessionId }: { sessionId: string }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <select
+          <TeacherSelect
             aria-label="Filter kelengkapan nilai"
-            className="field sm:w-auto"
+            className="w-full sm:w-60"
             value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          >
-            <option value="all">Semua hasil</option>
-            <option value="pending">Nilai belum lengkap</option>
-            <option value="complete">Nilai lengkap</option>
-          </select>
+            onValueChange={setFilter}
+            options={[
+              { value: "all", label: "Semua hasil" },
+              { value: "pending", label: "Nilai belum lengkap" },
+              { value: "complete", label: "Nilai lengkap" },
+            ]}
+          />
           <Button
             disabled={busy || !data}
             onClick={() =>
@@ -152,8 +168,8 @@ function SessionResults({ sessionId }: { sessionId: string }) {
           Nilai akhir 0–100 tersedia setelah pengumpulan dan koreksi lengkap.
           Tanda — berarti belum tersedia, berbeda dari nilai nol.
         </p>
-        {report.loading ? (
-          <p role="status">Memuat hasil…</p>
+        {report.loading && !report.data ? (
+          <TeacherModuleSkeleton variant="table" label="Memuat hasil…" />
         ) : (
           <Table>
             <TableHeader>
@@ -201,7 +217,7 @@ function SessionResults({ sessionId }: { sessionId: string }) {
                     {r.value ?? "—"}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={r.value !== null ? "default" : "secondary"}>
+                    <Badge variant={!r.submitted_at ? "neutral" : r.pending ? "warning" : "success"}>
                       {!r.submitted_at
                         ? "Belum mengumpulkan"
                         : r.pending
@@ -239,44 +255,41 @@ function SessionResults({ sessionId }: { sessionId: string }) {
 }
 function ResultsManager() {
   const sessions = useTeacherResource<ManagedSession[]>("/teacher/sessions");
-  const [selected, setSelected] = useState(() =>
-    typeof window === "undefined"
-      ? ""
-      : (new URLSearchParams(window.location.search).get("session") ?? ""),
-  );
-  const current =
-    sessions.data?.find((s) => s.id === selected) ?? sessions.data?.[0];
+  const { current, setSession: setSelected } = useTeacherSessionSelection(sessions.data);
   return (
     <>
       {sessions.error && (
         <Alert variant="destructive">
-          <AlertDescription>{sessions.error}</AlertDescription>
+          <AlertDescription>
+            {sessions.error}
+            <TeacherResourceRetry
+              onRetry={sessions.reload}
+              loading={sessions.loading}
+              label="Coba muat sesi hasil lagi"
+            />
+          </AlertDescription>
         </Alert>
       )}
       <div className="space-y-2">
         <label htmlFor="results-session" className="text-sm font-medium">
           Sesi hasil
         </label>
-        <select
+        <TeacherSelect
           id="results-session"
-          className="field"
           value={current?.id ?? ""}
-          onChange={(e) => setSelected(e.target.value)}
-        >
-          {sessions.data?.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.code} · {s.title}
-              {s.kind === "remedial" ? " · Remedial " + s.run_no : ""}
-            </option>
-          ))}
-        </select>
+          onValueChange={setSelected}
+          options={(sessions.data ?? []).map((s) => ({
+            value: s.id,
+            label: `${s.code} · ${s.title}${s.kind === "remedial" ? " · Remedial " + s.run_no : ""}`,
+          }))}
+        />
       </div>
-      {current ? (
+      {sessions.loading && !sessions.data ? (
+        <TeacherModuleSkeleton variant="table" label="Memuat sesi hasil…" />
+      ) : current ? (
         <SessionResults key={current.id} sessionId={current.id} />
       ) : (
-        <p role="status">
-          {sessions.loading ? "Memuat sesi…" : "Belum ada sesi ujian."}
-        </p>
+        !sessions.error && <p role="status">Belum ada sesi ujian.</p>
       )}
     </>
   );

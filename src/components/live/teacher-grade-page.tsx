@@ -3,7 +3,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { TeacherModuleShell } from "./teacher-module-shell";
+import { TeacherModuleSkeleton } from "./teacher-skeleton";
 import { GradePanel } from "./teacher-grading";
+import { TeacherSelect } from "./teacher-select";
 import { useTeacherResource } from "@/lib/teacher-resource";
 import { liveApi } from "@/lib/live-api";
 import type { TeacherAttempt, ManualScore } from "@/lib/live-types";
@@ -16,7 +18,7 @@ function GradeController() {
     session = search.get("session") ?? "",
     attempt = search.get("attempt") ?? "";
   const record = useTeacherResource<TeacherAttempt>(
-    "/teacher/attempts/" + encodeURIComponent(attempt),
+    attempt ? "/teacher/attempts/" + encodeURIComponent(attempt) : null,
   );
   const roster = useTeacherResource<
     {
@@ -27,7 +29,11 @@ function GradeController() {
       submitted_at: number | null;
       pending?: number;
     }[]
-  >("/teacher/sessions/" + encodeURIComponent(session) + "/participants");
+  >(
+    session
+      ? "/teacher/sessions/" + encodeURIComponent(session) + "/participants"
+      : null,
+  );
   const [snapshot, setSnapshot] = useState<TeacherAttempt | null>(null),
     [filter, setFilter] = useState("all");
   const data = snapshot?.id === attempt ? snapshot : record.data;
@@ -56,15 +62,16 @@ function GradeController() {
         <CardContent className="space-y-4 py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-semibold">Navigasi siswa</h2>
-            <select
+            <TeacherSelect
               aria-label="Filter siswa koreksi"
-              className="field sm:w-auto"
+              className="w-full sm:w-64"
               value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            >
-              <option value="all">Semua yang sudah mulai</option>
-              <option value="pending">Tertulis belum dinilai</option>
-            </select>
+              onValueChange={setFilter}
+              options={[
+                { value: "all", label: "Semua yang sudah mulai" },
+                { value: "pending", label: "Tertulis belum dinilai" },
+              ]}
+            />
             <div className="flex flex-wrap gap-2">
               {at > 0 && (
                 <Link
@@ -88,6 +95,12 @@ function GradeController() {
             className="flex max-h-40 flex-wrap gap-2 overflow-auto"
             aria-label="Daftar siswa koreksi"
           >
+            {roster.loading && !roster.data && (
+              <TeacherModuleSkeleton
+                variant="summary"
+                label="Memuat daftar siswa koreksi…"
+              />
+            )}
             {people.map((p) => (
               <Link
                 className={buttonVariants({
@@ -110,6 +123,7 @@ function GradeController() {
             <Button
               variant="outline"
               className="mt-3 w-fit"
+              disabled={record.loading || roster.loading}
               onClick={() => {
                 record.reload();
                 roster.reload();
@@ -120,9 +134,12 @@ function GradeController() {
           </AlertDescription>
         </Alert>
       ) : null}
-      {!data ? (
-        <p role="status">Memuat jawaban dan rubrik…</p>
-      ) : data.sessionId && data.sessionId !== session ? (
+      {!data && record.loading ? (
+        <TeacherModuleSkeleton
+          variant="form"
+          label="Memuat jawaban dan rubrik…"
+        />
+      ) : !data ? null : data.sessionId && data.sessionId !== session ? (
         <p role="alert" className="text-danger">
           Percobaan bukan bagian dari sesi yang dipilih.
         </p>

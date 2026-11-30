@@ -8,6 +8,7 @@ export type TeacherIdentity = {
 export type TeacherEnv = {
   DB: Database;
   AUTH_SECRET: string;
+  ACCESS_CARD_KEY?: string;
   teacher?: TeacherIdentity;
 };
 export class TeacherError extends Error {

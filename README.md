@@ -14,7 +14,8 @@ koreksi jawaban, rekap nilai, serta ekspor laporan.
 - Masuk menggunakan kode sesi, nomor peserta, dan PIN individu.
 - Mengerjakan soal satu demi satu atau melalui navigasi soal.
 - Menyimpan jawaban lokal dengan sinkronisasi ke server.
-- Melanjutkan setelah refresh atau pemutusan koneksi.
+- Mempertahankan draft saat koneksi putus; pemulihan refresh offline memerlukan
+  persiapan snapshot terenkripsi, media lengkap dan kode pemulihan lokal.
 - Meninjau jawaban sebelum pengumpulan final.
 - Melihat bukti pengumpulan setelah server menerima jawaban.
 
@@ -28,6 +29,15 @@ koreksi jawaban, rekap nilai, serta ekspor laporan.
 - Mengoreksi jawaban tertulis dengan skor dan catatan.
 - Melihat rekap nilai serta mengunduh Excel dan PDF.
 - Mengelola akun guru, penugasan kelas/mapel, dan riwayat tindakan.
+
+### Auth, PWA dan identitas build
+
+Perubahan lokal terbaru menambahkan skeleton pemeriksaan sesi, shell PWA offline,
+pembaruan aman lintas tab, serta pemulihan percobaan terenkripsi. Panel
+**Informasi versi** menampilkan identitas frontend dan backend secara terpisah.
+Perubahan ini belum dideploy. Batas dan bukti pengujian ada di
+[verifikasi auth/PWA](docs/AUTH_PWA_VERIFICATION.md) dan
+[identitas build](docs/BUILD_VERSION.md).
 
 ## Stack teknologi
 
@@ -128,6 +138,12 @@ npm run test:live
 npm run test:teacher
 npm run test:modules
 npm run test:modules:browser
+npm run test:build-info
+npm run test:pwa:unit
+npm run test:offline:unit
+npm run build
+TEACHER_TEST_PRODUCTION=1 npm run test:teacher
+npm run test:pwa
 ```
 
 | Perintah | Lingkup |
@@ -137,6 +153,10 @@ npm run test:modules:browser
 | `npm run test:teacher` | Workspace dan interaksi guru |
 | `npm run test:modules` | API, database, Excel, dan PDF |
 | `npm run test:modules:browser` | Browser pada modul guru dengan API QA |
+| `npm run test:build-info` | Metadata publik, pemisahan frontend/backend, tanpa database |
+| `npm run test:pwa:unit` | Precache, worker, cache privat dan koordinasi versi sintetis |
+| `npm run test:offline:unit` | Enkripsi, media, read-back dan kegagalan penyimpanan sintetis |
+| `npm run test:pwa` | Instalasi emulasi, offline dan pemulihan pada preview produksi tanpa database |
 
 Hasil Playwright disimpan di `test-results/`. Bukti lokal dan hasil pemeriksaan
 tambahan disimpan di `.local/`, yang tidak dilacak Git.

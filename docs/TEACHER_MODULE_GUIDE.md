@@ -16,6 +16,12 @@ Simpan perubahan sebagai versi baru. Sesi yang sudah ada tetap menggunakan versi
 
 Di **Sesi ujian**, cari kode atau judul, lihat sesi aktif/arsip, dan periksa checklist. Simpan kartu akses sebelum membuka sesi; PIN hanya tampil pada respons pembuatan/reset. Duplikasi membuat sesi, peserta, dan PIN baru dengan versi soal yang sama. Tindakan buka/tutup, publikasi, serta arsip tetap divalidasi server. Kesiapan publikasi menjelaskan percobaan yang belum difinalisasi dan jawaban yang belum dinilai.
 
+Kartu kini dapat diunduh sebagai **PDF A4 siap cetak**, 6 kartu per halaman dengan
+garis potong dan QR yang mengisi kode ujian otomatis. Untuk kartu lama, pilih
+berkas `.txt` pada halaman Sesi ujian tanpa mengganti PIN. Periksa URL aplikasi
+dan cetak 100%; lihat [panduan kartu akses dan bukti pengujian](ACCESS_CARDS_GUIDE.md).
+Fitur ini diverifikasi lokal, bukan konfirmasi deployment.
+
 ## Monitoring dan koreksi
 
 Monitoring menampilkan ringkasan status, pencarian nomor/nama, filter peserta, progres jawaban tersimpan, serta waktu pembaruan. Saat polling gagal, data terakhir dipertahankan dan diberi pesan. Jawaban tersimpan bukan indikator bahwa siswa sedang online.
@@ -39,6 +45,24 @@ Pengelola dapat membuat akun individual, memberi kelas/mapel (gunakan `*` untuk 
 Riwayat memuat pelaku, waktu, tindakan sesi serta perubahan skor sebelum/sesudah. Daftar dibatasi 200 tindakan terbaru, dengan pencarian dan 20 tindakan per halaman. Akun guru biasa hanya melihat tindakannya sendiri; pengelola melihat seluruh tindakan. Ini autentikasi aplikasi yang sudah tersedia, bukan integrasi Supabase Auth multisekolah.
 
 ## Menjalankan dan memverifikasi lokal
+
+### Perubahan lokal auth/PWA (belum dideploy)
+
+Saat refresh, skeleton tampil sampai server memverifikasi sesi. Gangguan koneksi
+menampilkan **Coba lagi**, bukan dianggap logout. Error pemuatan modul dapat
+dicoba ulang tanpa memeriksa identitas dari awal. Jika logout gagal, aplikasi
+menyatakan sesi server mungkin masih aktif dan menyediakan percobaan ulang.
+
+Pembaruan aplikasi tidak memuat ulang tab otomatis. Selesaikan ujian dan simpan
+draft koreksi sebelum menerapkan versi baru; semua tab harus menyatakan aman.
+Panel **Informasi versi** membedakan commit frontend dari metadata backend.
+
+Peserta yang memerlukan refresh offline menekan **Siapkan salinan offline** saat
+online, menyimpan kode pemulihan secara pribadi, lalu memastikan indikator siap.
+Kode diperlukan setelah reload dan bukan pengganti PIN/login server. Tanpa izin
+penyimpanan persisten/media lengkap, jangan mengandalkan refresh offline; unduh
+draft cadangan. Pengumpulan tetap harus dikonfirmasi server. Lihat
+[verifikasi dan batas perangkat](AUTH_PWA_VERIFICATION.md).
 
 ```sh
 npm run migrate:qa

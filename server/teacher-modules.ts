@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { passwordHash, sha256, verifyPassword } from "./crypto.ts";
+import { accessCardKey, encryptAccessCardPin, readSessionAccessCards } from "./access-card-pins.ts";
 import {
   TeacherError,
   teacherBad as bad,
@@ -631,7 +632,7 @@ export async function teacherModules(
     return json({ id: mediaId }, 201);
   }
   const sessionMatch = p.match(
-    /^\/api\/teacher\/sessions\/([a-f0-9-]+)\/(readiness|archive|duplicate|results)$/,
+    /^\/api\/teacher\/sessions\/([a-f0-9-]+)\/(readiness|archive|duplicate|results|access-cards)$/,
   );
   if (sessionMatch) {
     const sessionId = sessionMatch[1],
@@ -651,6 +652,8 @@ export async function teacherModules(
       }>();
     if (!s) throw new TeacherError(404, "NOT_FOUND", "Sesi tidak ditemukan.");
     const exam = await requireExam(env, s.exam_id);
+    if (action === "access-cards" && m === "GET")
+      return json(await readSessionAccessCards(env, sessionId));
     if (action === "readiness" && m === "GET")
       return json(await readiness(env, sessionId));
     if (action === "archive" && m === "POST") {
@@ -724,6 +727,7 @@ export async function teacherModules(
           .replaceAll("-", "")
           .slice(0, 8)
           .toUpperCase();
+      const cardKey = await accessCardKey(env);
       await env.DB.prepare(
         "INSERT INTO ruang_ujian.exam_sessions (id,exam_id,code,duration_minutes,created_at,parent_id,kind,run_no) VALUES (?,?,?,?,?,?,?,?)",
       )
@@ -743,17 +747,20 @@ export async function teacherModules(
         const n = crypto.getRandomValues(new Uint32Array(1))[0],
           pin = String(100000 + (n % 900000)),
           pid = crypto.randomUUID();
+        const pinHash = await passwordHash(pin, env.AUTH_SECRET);
+        const ciphertext = await encryptAccessCardPin(pin, { id: pid, sessionId: newId, pinHash }, cardKey);
         await env.DB.prepare(
-          "INSERT INTO ruang_ujian.participants (id,session_id,code,name,pin_hash,student_id,source_participant_id) VALUES (?,?,?,?,?,?,?)",
+          "INSERT INTO ruang_ujian.participants (id,session_id,code,name,pin_hash,student_id,source_participant_id,pin_ciphertext) VALUES (?,?,?,?,?,?,?,?)",
         )
           .bind(
             pid,
             newId,
             p.code,
             p.name,
-            await passwordHash(pin, env.AUTH_SECRET),
+            pinHash,
             p.student_id,
             p.id,
+            ciphertext,
           )
           .run();
         credentials.push({ id: pid, code: p.code, name: p.name, pin });

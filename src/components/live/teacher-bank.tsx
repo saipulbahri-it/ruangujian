@@ -2,6 +2,10 @@
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import { TeacherModuleShell, useTeacherIdentity } from "./teacher-module-shell";
+import {
+  TeacherModuleSkeleton,
+  TeacherResourceRetry,
+} from "./teacher-skeleton";
 import { AppDialog } from "./app-dialog";
 import { useTeacherResource } from "@/lib/teacher-resource";
 import { liveApi } from "@/lib/live-api";
@@ -13,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { TeacherSelect } from "./teacher-select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 const newQuestion = (number: number): LiveQuestion => ({
   id: crypto.randomUUID(),
@@ -234,12 +239,11 @@ function PackageEditor({
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
                       <Label htmlFor="question-type">Jenis soal</Label>
-                      <select
+                      <TeacherSelect
                         id="question-type"
-                        className="field"
                         value={q.type}
-                        onChange={(e) => {
-                          const type = e.target.value as LiveQuestion["type"];
+                        onValueChange={(value) => {
+                          const type = value as LiveQuestion["type"];
                           patchQuestion({
                             type,
                             options:
@@ -257,13 +261,8 @@ function PackageEditor({
                             },
                           }));
                         }}
-                      >
-                        {["Pilihan ganda", "Isian singkat", "Uraian"].map(
-                          (type) => (
-                            <option key={type}>{type}</option>
-                          ),
-                        )}
-                      </select>
+                        options={["Pilihan ganda", "Isian singkat", "Uraian"].map((type) => ({ value: type, label: type }))}
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="question-weight">Bobot maksimum</Label>
@@ -330,28 +329,22 @@ function PackageEditor({
                       </Button>
                       <div className="space-y-2">
                         <Label htmlFor="question-key">Kunci jawaban</Label>
-                        <select
+                        <TeacherSelect
                           id="question-key"
-                          className="field"
-                          value={draft.answerKey[q.id]?.correctIndex ?? 0}
-                          onChange={(e) =>
+                          value={String(draft.answerKey[q.id]?.correctIndex ?? 0)}
+                          onValueChange={(value) =>
                             setDraft({
                               ...draft,
                               answerKey: {
                                 ...draft.answerKey,
                                 [q.id]: {
-                                  correctIndex: Number(e.target.value),
+                                  correctIndex: Number(value),
                                 },
                               },
                             })
                           }
-                        >
-                          {q.options.map((_, i) => (
-                            <option value={i} key={i}>
-                              {String.fromCharCode(65 + i)}
-                            </option>
-                          ))}
-                        </select>
+                          options={q.options.map((_, i) => ({ value: String(i), label: String.fromCharCode(65 + i) }))}
+                        />
                       </div>
                     </>
                   ) : (
@@ -595,11 +588,20 @@ function BankManager() {
       </div>
       {error || list.error ? (
         <Alert variant="destructive">
-          <AlertDescription>{error || list.error}</AlertDescription>
+          <AlertDescription>
+            {error || list.error}
+            {list.error && (
+              <TeacherResourceRetry
+                onRetry={list.reload}
+                loading={list.loading}
+                label="Coba muat bank soal lagi"
+              />
+            )}
+          </AlertDescription>
         </Alert>
       ) : null}
-      {list.loading ? (
-        <p role="status">Memuat bank soal…</p>
+      {list.loading && !list.data ? (
+        <TeacherModuleSkeleton variant="table" label="Memuat bank soal…" />
       ) : (
         <div className="space-y-4">
           {list.data
@@ -618,7 +620,7 @@ function BankManager() {
                     <p className="text-sm text-muted">
                       {b.subject} · {b.classroom} · {b.questionCount} soal
                     </p>
-                    <Badge variant="secondary">
+                    <Badge variant={b.archived ? "neutral" : "info"}>
                       Versi {b.version}
                       {b.archived ? " · Diarsipkan" : ""}
                     </Badge>

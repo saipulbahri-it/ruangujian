@@ -28,10 +28,12 @@ docs/AKSES.md
 node_modules/
 .next/
 out/
+public/build-info.json
 dist/
 coverage/
 playwright-report/
 test-results/
+.playwright-mcp/
 *.tsbuildinfo
 
 # Konfigurasi lingkungan dan rahasia

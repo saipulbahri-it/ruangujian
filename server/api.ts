@@ -1,4 +1,5 @@
 import { teacherModules, readiness } from "./teacher-modules.ts";
+import { accessCardKey, encryptAccessCardPin } from "./access-card-pins.ts";
 import {
   TeacherError,
   requireExam,
@@ -26,7 +27,11 @@ export interface Env {
   DB: Database;
   APP_ORIGIN: string;
   AUTH_SECRET: string;
+  ACCESS_CARD_KEY?: string;
   TEACHER_PASSWORD_HASH: string;
+  APP_VERSION?: string;
+  APP_COMMIT_SHA?: string;
+  APP_BUILD_ID?: string;
   teacher?: TeacherIdentity;
 }
 
@@ -396,7 +401,24 @@ async function route(request: Request, env: Env): Promise<Response> {
       );
     if (method === "GET" && path === "/api/health") {
       await env.DB.prepare("SELECT 1 FROM ruang_ujian.exams LIMIT 1").first();
-      return json({ ok: true });
+      return json({
+        ok: true,
+        release: {
+          apiVersion: "1",
+          appVersion:
+            env.APP_VERSION && /^[0-9A-Za-z.+-]{1,40}$/.test(env.APP_VERSION)
+              ? env.APP_VERSION
+              : null,
+          commit:
+            env.APP_COMMIT_SHA && /^[0-9a-f]{40}$/i.test(env.APP_COMMIT_SHA)
+              ? env.APP_COMMIT_SHA
+              : null,
+          buildId:
+            env.APP_BUILD_ID && /^[0-9A-Za-z._-]{1,80}$/.test(env.APP_BUILD_ID)
+              ? env.APP_BUILD_ID
+              : null,
+        },
+      });
     }
     if (method === "POST" && path === "/api/teacher/login") {
       const data = z
@@ -766,10 +788,10 @@ async function route(request: Request, env: Env): Promise<Response> {
         await body(request);
         const id = uid.parse(resetMatch[1]);
         const participantExam = await env.DB.prepare(
-          "SELECT s.exam_id FROM ruang_ujian.participants p JOIN ruang_ujian.exam_sessions s ON s.id=p.session_id WHERE p.id=?",
+          "SELECT s.exam_id,s.id AS session_id FROM ruang_ujian.participants p JOIN ruang_ujian.exam_sessions s ON s.id=p.session_id WHERE p.id=? FOR UPDATE OF p",
         )
           .bind(id)
-          .first<{ exam_id: string }>();
+          .first<{ exam_id: string; session_id: string }>();
         if (participantExam) await requireExam(env, participantExam.exam_id);
         if (
           !(await stmt(
@@ -782,10 +804,15 @@ async function route(request: Request, env: Env): Promise<Response> {
         const n = new Uint32Array(1);
         crypto.getRandomValues(n);
         const pin = String(100000 + (n[0] % 900000));
+        const pinHash = await passwordHash(pin, env.AUTH_SECRET);
+        const ciphertext = await encryptAccessCardPin(pin, {
+          id, sessionId: participantExam!.session_id, pinHash,
+        }, await accessCardKey(env));
         await stmt(
           env,
-          "UPDATE ruang_ujian.participants SET pin_hash=? WHERE id=?",
-          await passwordHash(pin, env.AUTH_SECRET),
+          "UPDATE ruang_ujian.participants SET pin_hash=?,pin_ciphertext=? WHERE id=?",
+          pinHash,
+          ciphertext,
           id,
         ).run();
         await stmt(
@@ -859,6 +886,7 @@ async function route(request: Request, env: Env): Promise<Response> {
           }
         const sessionId = crypto.randomUUID(),
           sessionCode = randomHex(4).toUpperCase();
+        const cardKey = await accessCardKey(env);
         const credentials = [];
         const batch: Statement[] = [
           stmt(
@@ -876,17 +904,20 @@ async function route(request: Request, env: Env): Promise<Response> {
           crypto.getRandomValues(number);
           const pin = (100000 + (number[0] % 900000)).toString();
           const id = crypto.randomUUID();
+          const pinHash = await passwordHash(pin, env.AUTH_SECRET);
+          const ciphertext = await encryptAccessCardPin(pin, { id, sessionId, pinHash }, cardKey);
           credentials.push({ ...p, id, pin });
           batch.push(
             stmt(
               env,
-              "INSERT INTO ruang_ujian.participants (id,session_id,code,name,pin_hash,student_id) VALUES (?,?,?,?,?,?)",
+              "INSERT INTO ruang_ujian.participants (id,session_id,code,name,pin_hash,student_id,pin_ciphertext) VALUES (?,?,?,?,?,?,?)",
               id,
               sessionId,
               p.code,
               p.name,
-              await passwordHash(pin, env.AUTH_SECRET),
+              pinHash,
               p.studentId ?? null,
+              ciphertext,
             ),
           );
         }

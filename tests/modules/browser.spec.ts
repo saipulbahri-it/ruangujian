@@ -171,7 +171,8 @@ test("Excel master, reuse roster, duplikasi dan arsip memakai API PostgreSQL nya
   await page.getByRole("button", { name: "Konfirmasi", exact: true }).click();
   await page
     .getByRole("combobox", { name: "Status arsip sesi", exact: true })
-    .selectOption("archived");
+    .click();
+  await page.getByRole("option", { name: "Arsip", exact: true }).click();
   await expect(
     page.locator('[data-slot="badge"]').filter({ hasText: /^Arsip$/ }),
   ).toBeVisible();
@@ -194,7 +195,8 @@ test("bank soal UI membuat paket, mengunggah gambar dan menjaga versi sesi lama"
       .getByLabel("Pilihan " + name, { exact: true })
       .fill("Pilihan " + (i + 1));
   await page.getByRole("button", { name: "Tambah soal", exact: true }).click();
-  await page.getByLabel("Jenis soal", { exact: true }).selectOption("Uraian");
+  await page.getByRole("combobox", { name: "Jenis soal", exact: true }).click();
+  await page.getByRole("option", { name: "Uraian", exact: true }).click();
   await page
     .getByLabel("Pertanyaan soal 2", { exact: true })
     .fill("Jelaskan alasanmu");

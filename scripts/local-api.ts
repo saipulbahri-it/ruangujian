@@ -49,7 +49,11 @@ const env = {
   DB: new Database(connection, connection),
   APP_ORIGIN: process.env.LOCAL_APP_ORIGIN ?? config.APP_ORIGIN,
   AUTH_SECRET: config.AUTH_SECRET,
+  ACCESS_CARD_KEY: process.env.ACCESS_CARD_KEY ?? config.ACCESS_CARD_KEY,
   TEACHER_PASSWORD_HASH: config.TEACHER_PASSWORD_HASH,
+  APP_VERSION: process.env.APP_VERSION,
+  APP_COMMIT_SHA: process.env.APP_COMMIT_SHA,
+  APP_BUILD_ID: process.env.APP_BUILD_ID,
 };
 const port = Number(process.env.LOCAL_API_PORT ?? 8790);
 if (!Number.isInteger(port) || port < 1 || port > 65535)

@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
-const origin = "http://127.0.0.1:8788";
+const frontendPort = Number(process.env.LIVE_TEST_FRONTEND_PORT ?? 8788);
+if (!Number.isInteger(frontendPort) || frontendPort < 1 || frontendPort > 65535)
+  throw new Error("LIVE_TEST_FRONTEND_PORT tidak valid.");
+const origin = `http://127.0.0.1:${frontendPort}`;
 const apiPort = Number(process.env.LIVE_TEST_API_PORT ?? 8791);
 if (!Number.isInteger(apiPort) || apiPort < 1 || apiPort > 65535)
   throw new Error("LIVE_TEST_API_PORT tidak valid.");
@@ -28,8 +31,8 @@ export default defineConfig({
       },
     },
     {
-      command: `npx wrangler pages dev out --ip 127.0.0.1 --port 8788 --binding SUPABASE_API_URL=http://127.0.0.1:${apiPort}`,
-      url: "http://127.0.0.1:8788",
+      command: `npx wrangler pages dev out --ip 127.0.0.1 --port ${frontendPort} --inspector-port 9242 --persist-to .wrangler/state-live-test --binding SUPABASE_API_URL=http://127.0.0.1:${apiPort}`,
+      url: origin,
       reuseExistingServer: false,
     },
   ],

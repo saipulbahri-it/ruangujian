@@ -1,6 +1,6 @@
-# Rencana perbaikan auth, skeleton shadcn/ui, dan PWA
+# Perbaikan auth, skeleton shadcn/ui, dan PWA
 
-Tanggal: 1 Desember 2026. Status: rencana, belum diimplementasikan.
+Tanggal: 1 Desember 2026. Status: implementasi lokal tersedia; bukan catatan deployment. Persyaratan dan temuan awal dipertahankan di bawah untuk audit. Hasil otomatis dan batas penerimaan dicatat di [AUTH_PWA_VERIFICATION.md](AUTH_PWA_VERIFICATION.md).
 
 ## Tujuan
 
@@ -8,7 +8,7 @@ Refresh halaman guru menampilkan skeleton selama sesi diperiksa, lalu menampilka
 
 Pekerjaan dilakukan bertahap: auth dan skeleton, fondasi PWA, kemudian pemulihan ujian setelah refresh offline. Setiap tahap memiliki pengujian tersendiri. Istilah “PWA lengkap” hanya digunakan untuk kemampuan yang sudah lulus matriks penerimaan di dokumen ini.
 
-## Kondisi kode saat ini
+## Temuan awal sebelum implementasi
 
 | Area | Temuan | Dampak |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Gunakan status eksplisit, bukan menyimpulkan kondisi login dari profil `null`.
 
 Respons 403 ditangani sebagai penolakan akses ke sumber daya. Pengguna tidak diarahkan ke login hanya karena tidak memiliki izin untuk satu modul. Gangguan jaringan tidak disamakan dengan sesi kedaluwarsa.
 
-### Implementasi yang direncanakan
+### Implementasi
 
 - Tambahkan `TeacherAuthProvider` pada layout `/guru`, dengan satu pemeriksaan `/teacher/me` per pemasangan provider. Layout bertahan saat navigasi antarhalaman guru; hard refresh tetap memeriksa server.
 - Pindahkan kepemilikan profil, status, pemeriksaan sesi, login, dan logout ke provider. `TeacherRoom` serta `TeacherModuleShell` membaca sumber identitas yang sama.
@@ -91,7 +91,7 @@ Ketentuan tampilan:
 
 Mulai dengan service worker berukuran kecil di `public/sw.js` dan registrasi melalui komponen client. Tambahkan langkah build untuk menghasilkan daftar aset statis dari output `out/`, bukan daftar chunk yang ditulis manual. Jalankan setelah `next build`, lalu verifikasi file service worker final tersedia sebelum preview atau publikasi.
 
-| Jenis permintaan | Strategi yang direncanakan |
+| Jenis permintaan | Strategi |
 | --- | --- |
 | JS/CSS/font/aset publik yang masuk daftar build | Precache dengan versi build; cache-first untuk aset bernama hash |
 | Navigasi dokumen | Network-first dengan batas waktu singkat; fallback ke halaman statis route yang sudah di-precache |
@@ -150,7 +150,7 @@ Login baru, mulai percobaan baru, koreksi guru, publikasi nilai, dan perubahan s
 
 ## 6. Matriks penerimaan
 
-Semua skenario berikut berstatus **belum dijalankan untuk perubahan ini**.
+Matriks berikut menetapkan hasil yang wajib, bukan klaim seluruh perangkat sudah lulus. Pengujian otomatis auth, PWA produksi dan pemulihan terenkripsi sudah dijalankan dengan fixture sintetis/QA sementara. Instalasi Android/iOS fisik, pembaca layar dan pilot produksi masih belum diuji; lihat [rincian bukti](AUTH_PWA_VERIFICATION.md).
 
 | Skenario | Hasil yang wajib |
 | --- | --- |
@@ -193,4 +193,15 @@ Untuk membuktikan tidak ada kilatan login, pasang pengamatan DOM sebelum navigas
 - [MDN: instalasi PWA](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable).
 - [MDN: strategi cache PWA](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Caching).
 
-Dokumen ini hanya rencana implementasi. Belum ada perubahan runtime, migrasi, deployment, atau hasil pengujian baru yang dinyatakan selesai.
+## 8. Pemetaan implementasi
+
+| ID | Lokasi implementasi |
+| --- | --- |
+| A01–A02 | Layout guru, `TeacherAuthProvider`, pembatas generasi permintaan dan handler 401 di `live-api.ts` |
+| S01 | Primitive Skeleton resmi base-maia, skeleton auth/modul/siswa, retry resource tanpa membuang data yang sudah dimuat |
+| P01–P02 | Manifest/ikon, metadata root, `PwaProvider`, `/offline`, worker dan `scripts/build-pwa.mjs` |
+| P03 | Persetujuan dua tahap seluruh tab, status keselamatan siswa/draft koreksi, worker menunggu dan cache versi lama dipertahankan |
+| O01–O02 | Snapshot peserta ber-allowlist, IndexedDB terenkripsi AES-GCM/PBKDF2, kode pemulihan, verifikasi identitas/revisi/tenggat sebelum sinkronisasi |
+| Q01 | Suite auth/modul/PWA/offline, pemeriksaan build dan dokumentasi penerimaan lokal |
+
+Panel versi dan commit dijelaskan terpisah dalam [BUILD_VERSION.md](BUILD_VERSION.md). Perubahan ini tidak memerlukan migrasi atau reseed, dan belum dipush atau dideploy.

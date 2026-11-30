@@ -2,34 +2,44 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { useTeacherSessionRoute } from "./teacher-session-route";
+import { Monitor, ClipboardList, Users, LibraryBig, ClipboardCheck, ShieldCheck } from "lucide-react";
 const links = [
-  ["/guru", "Monitoring"],
-  ["/guru/sesi", "Sesi ujian"],
-  ["/guru/kelas", "Peserta & kelas"],
-  ["/guru/bank-soal", "Bank soal"],
-  ["/guru/hasil", "Hasil & laporan"],
-  ["/guru/akun", "Akun & riwayat"],
+  { href: "/guru", label: "Monitoring", icon: Monitor },
+  { href: "/guru/sesi", label: "Sesi ujian", icon: ClipboardList },
+  { href: "/guru/kelas", label: "Peserta & kelas", icon: Users },
+  { href: "/guru/bank-soal", label: "Bank soal", icon: LibraryBig },
+  { href: "/guru/hasil", label: "Hasil & laporan", icon: ClipboardCheck },
+  { href: "/guru/akun", label: "Akun & riwayat", icon: ShieldCheck },
 ];
 export function TeacherNav() {
   const path = usePathname();
+  const route = useTeacherSessionRoute();
   return (
     <nav
       aria-label="Modul guru"
-      className="flex gap-1 overflow-x-auto border-b border-border bg-white px-4 py-2 sm:px-8"
+      className="border-y border-border bg-card"
     >
-      {links.map(([href, label]) => (
-        <Link
-          key={href}
-          href={href}
-          aria-current={path === href ? "page" : undefined}
-          className={cn(
-            "flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium text-muted-foreground hover:bg-paper hover:text-forest",
-            path === href && "bg-paper text-forest",
-          )}
-        >
-          {label}
-        </Link>
-      ))}
+      <ul className="mx-auto grid max-w-7xl grid-cols-2 gap-2 px-4 py-3 sm:grid-cols-3 sm:px-8 lg:grid-cols-6">
+        {links.map(({ href, label, icon: NavIcon }) => {
+          const active = href === "/guru" ? path === href :
+            path === href || path.startsWith(`${href}/`) ||
+            (href === "/guru/hasil" && path.startsWith("/guru/koreksi"));
+          return (
+            <li key={href} className="min-w-0">
+              <Link href={route.href(href)} aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex h-full min-h-12 items-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors active:translate-y-px",
+                  active ? "border-primary bg-primary text-primary-foreground" :
+                    "border-transparent text-muted-foreground hover:border-border hover:bg-accent hover:text-accent-foreground",
+                )}>
+                <NavIcon aria-hidden="true" className="size-4 shrink-0" />
+                <span className="min-w-0 break-words">{label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 }

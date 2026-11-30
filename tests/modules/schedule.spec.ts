@@ -154,6 +154,7 @@ test.beforeAll(async () => {
     DB: new Database(sql, sql),
     APP_ORIGIN: origin,
     AUTH_SECRET: secret,
+    ACCESS_CARD_KEY: "11".repeat(32),
     TEACHER_PASSWORD_HASH: dummyHash,
   };
 });

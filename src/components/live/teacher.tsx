@@ -7,17 +7,23 @@ import {
   type FormEvent,
 } from "react";
 import Image from "next/image";
-import { TeacherLogin } from "./teacher-login";
+import { useTeacherAuth } from "./teacher-auth";
+import { TeacherModuleSkeleton } from "./teacher-skeleton";
+import { TeacherModuleShell } from "./teacher-module-shell";
+import { TeacherSelect } from "./teacher-select";
+import { useTeacherSessionSelection } from "./teacher-session-route";
 import { Notice } from "../ui";
-import type { MasterStudent, TeacherProfile } from "@/lib/teacher-types";
+import type { MasterStudent } from "@/lib/teacher-types";
 import { AppDialog as Modal } from "./app-dialog";
 import { TeacherWorkspace, type Participant } from "./teacher-workspace";
 import { GradePanel } from "./teacher-grading";
+import { AccessCardsDialog } from "./access-cards-dialog";
+import type { AccessCards as Credentials } from "@/lib/access-cards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { downloadFile, liveApi, LiveApiError } from "@/lib/live-api";
+import { downloadFile, liveApi as requestApi } from "@/lib/live-api";
 import type {
   LiveExam,
   LiveSession,
@@ -25,26 +31,42 @@ import type {
   LiveQuestion,
 } from "@/lib/live-types";
 
-type Credentials = {
-  id: string;
-  code: string;
-  credentials: { id: string; code: string; name: string; pin: string }[];
-};
 export function TeacherRoom() {
+  const { profile: identity, logout } = useTeacherAuth();
+  const mounted = useRef(true);
+  const requestController = useRef(new AbortController());
+  const liveApi = useCallback(
+    <T,>(
+      path: string,
+      data?: unknown,
+      signal?: AbortSignal,
+      method?: "GET" | "POST" | "DELETE",
+    ) =>
+      requestApi<T>(
+        path,
+        data,
+        signal
+          ? AbortSignal.any([signal, requestController.current.signal])
+          : requestController.current.signal,
+        method,
+      ),
+    [],
+  );
   const dialogReturn = useRef<HTMLElement | null>(null);
   const masterRequest = useRef(0);
   const masterExam = useRef<string | null>(null);
-  const [identity, setIdentity] = useState<TeacherProfile | null>(null);
   const [useMaster, setUseMaster] = useState(false);
   const [masterRoster, setMasterRoster] = useState<MasterStudent[] | null>(
     null,
   );
-  const [ready, setReady] = useState(false),
-    [authorized, setAuthorized] = useState(false),
+  const [loading, setLoading] = useState(true),
+    [loadError, setLoadError] = useState(""),
     [error, setError] = useState("");
   const [exams, setExams] = useState<LiveExam[]>([]),
-    [sessions, setSessions] = useState<LiveSession[]>([]),
-    [selected, setSelected] = useState("");
+    [sessions, setSessions] = useState<LiveSession[]>([]);
+  const { selected, setSession: setSelected } = useTeacherSessionSelection(
+    loading || loadError ? undefined : sessions,
+  );
   const [roster, setRoster] = useState<{
       id: string;
       rows: Participant[];
@@ -70,56 +92,34 @@ export function TeacherRoom() {
       liveApi<LiveExam[]>("/teacher/exams"),
       liveApi<LiveSession[]>("/teacher/sessions"),
     ]);
+    if (!mounted.current) return;
     setExams(e);
     const active = s.filter((s) => !s.archived);
     setSessions(active);
-    setAuthorized(true);
-    setSelected((current) =>
-      active.some((s) => s.id === current) ? current : active[0]?.id || "",
-    );
-    setReady(true);
-  }, []);
+  }, [liveApi]);
+  const loadInitial = useCallback(async () => {
+    const signal = requestController.current.signal;
+    try {
+      await refresh();
+    } catch (e) {
+      if (mounted.current && !signal.aborted)
+        setLoadError((e as Error).message);
+    } finally {
+      if (mounted.current && !signal.aborted) setLoading(false);
+    }
+  }, [refresh]);
   useEffect(() => {
-    let cancelled = false;
-    Promise.all([
-      liveApi<LiveExam[]>("/teacher/exams"),
-      liveApi<LiveSession[]>("/teacher/sessions"),
-    ])
-      .then(([e, s]) => {
-        if (cancelled) return;
-        setExams(e);
-        const active = s.filter((s) => !s.archived);
-        setSessions(active);
-        setAuthorized(true);
-        setSelected(active[0]?.id ?? "");
-        setReady(true);
-      })
-      .catch((e) => {
-        if (cancelled) return;
-        if (!(e instanceof LiveApiError && e.status === 401))
-          setError(
-            e instanceof LiveApiError && e.code === "NETWORK_ERROR"
-              ? "Belum terhubung. Periksa koneksi internet Anda, lalu coba lagi."
-              : e.message,
-          );
-        setReady(true);
-      });
+    mounted.current = true;
+    requestController.current = new AbortController();
+    const controller = requestController.current;
+    void loadInitial();
     return () => {
-      cancelled = true;
+      mounted.current = false;
+      controller.abort();
     };
-  }, []);
+  }, [loadInitial]);
   const [rosterUpdatedAt, setRosterUpdatedAt] = useState<number | null>(null);
   const [rosterError, setRosterError] = useState("");
-  useEffect(() => {
-    if (!authorized) return;
-    const controller = new AbortController();
-    liveApi<TeacherProfile>("/teacher/me", undefined, controller.signal)
-      .then((p) => {
-        if (!controller.signal.aborted) setIdentity(p);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [authorized]);
   async function loadMaster(examId: string) {
     const request = ++masterRequest.current;
     masterExam.current = null;
@@ -134,16 +134,19 @@ export function TeacherRoom() {
       setMasterRoster(rows.filter((s) => s.active));
     }
   }
-  const loadRoster = useCallback(async (id: string) => {
-    const rows = await liveApi<Participant[]>(
-      `/teacher/sessions/${id}/participants`,
-    );
-    setRoster({ id, rows });
-    setRosterUpdatedAt(Date.now());
-    setRosterError("");
-  }, []);
+  const loadRoster = useCallback(
+    async (id: string) => {
+      const rows = await liveApi<Participant[]>(
+        `/teacher/sessions/${id}/participants`,
+      );
+      setRoster({ id, rows });
+      setRosterUpdatedAt(Date.now());
+      setRosterError("");
+    },
+    [liveApi],
+  );
   useEffect(() => {
-    if (!authorized || !selected) return;
+    if (!selected) return;
     let cancelled = false;
     const load = () =>
       liveApi<Participant[]>(`/teacher/sessions/${selected}/participants`)
@@ -165,7 +168,7 @@ export function TeacherRoom() {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [authorized, selected]);
+  }, [selected, liveApi]);
   async function action(work: () => Promise<void>) {
     const focused = document.activeElement as HTMLElement | null;
     if (
@@ -179,31 +182,11 @@ export function TeacherRoom() {
     try {
       await work();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Permintaan belum berhasil.");
+      if (mounted.current)
+        setError(e instanceof Error ? e.message : "Permintaan belum berhasil.");
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
-  }
-  async function login(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy || !ready) return;
-    const form = new FormData(event.currentTarget);
-    await action(async () => {
-      try {
-        await liveApi("/teacher/login", {
-          username: String(form.get("username") ?? "").trim() || undefined,
-          password: form.get("password"),
-        });
-        await refresh();
-      } catch (e) {
-        if (e instanceof LiveApiError && e.code === "NETWORK_ERROR") {
-          throw new Error(
-            "Belum terhubung. Periksa koneksi internet Anda, lalu coba lagi.",
-          );
-        }
-        throw e;
-      }
-    });
   }
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -243,9 +226,10 @@ export function TeacherRoom() {
         participants,
       });
       setShowCreate(false);
-      setCredentials(result);
-      setSelected(result.id);
+      const exam = exams.find((item) => item.id === form.get("exam"));
+      setCredentials({ ...result, title: exam?.title, classroom: exam?.classroom });
       await refresh();
+      setSelected(result.id);
     });
   }
   const selectedSession = sessions.find((s) => s.id === selected);
@@ -283,21 +267,34 @@ export function TeacherRoom() {
       await refresh();
     });
   }
-  if (!authorized) {
+  if (loading || loadError)
     return (
-      <TeacherLogin
-        ready={ready}
-        busy={busy}
-        error={error}
-        onSubmit={login}
-        onClearError={() => setError("")}
-      />
+      <TeacherModuleShell
+        title="Monitoring"
+        description="Kelola sesi ujian dan pantau peserta kelas."
+      >
+        {loading ? (
+          <TeacherModuleSkeleton />
+        ) : (
+          <div className="space-y-4">
+            <p role="alert">{loadError}</p>
+            <Button
+              onClick={() => {
+                setLoading(true);
+                setLoadError("");
+                void loadInitial();
+              }}
+            >
+              Coba muat data lagi
+            </Button>
+          </div>
+        )}
+      </TeacherModuleShell>
     );
-  }
   return (
     <>
       <TeacherWorkspace
-        teacherName={identity?.name}
+        teacherName={identity.name}
         exams={exams}
         sessions={sessions}
         selected={selected}
@@ -321,16 +318,7 @@ export function TeacherRoom() {
             if (selected) await loadRoster(selected);
           })
         }
-        onLogout={() =>
-          action(async () => {
-            await liveApi("/teacher/logout", {});
-            setAuthorized(false);
-            setSessions([]);
-            setRoster(null);
-            setGrading(null);
-            setCredentials(null);
-          })
-        }
+        onLogout={() => void logout()}
         onInspect={inspect}
         onResetPin={(p) =>
           setConfirm({
@@ -345,6 +333,8 @@ export function TeacherRoom() {
               setCredentials({
                 id: selected,
                 code: selectedSession!.code,
+                title: selectedSession!.title,
+                classroom: selectedSession!.classroom,
                 credentials: [
                   { id: p.id, code: p.code, name: p.name, pin: result.pin },
                 ],
@@ -449,20 +439,15 @@ export function TeacherRoom() {
               <Label className="label" htmlFor="live-exam">
                 Paket soal
               </Label>
-              <select
+              <TeacherSelect
                 id="live-exam"
                 name="exam"
-                className="field rounded-full border-control bg-input/20"
-                onChange={(e) => {
-                  if (useMaster) void action(() => loadMaster(e.target.value));
+                required
+                onValueChange={(value) => {
+                  if (useMaster) void action(() => loadMaster(value));
                 }}
-              >
-                {exams.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.title}
-                  </option>
-                ))}
-              </select>
+                options={exams.map((e) => ({ value: e.id, label: e.title }))}
+              />
             </div>
             <div>
               <Label className="label" htmlFor="live-duration">
@@ -534,51 +519,11 @@ export function TeacherRoom() {
         </Modal>
       )}
       {credentials && (
-        <Modal
+        <AccessCardsDialog
           returnFocus={() => dialogReturn.current}
-          title="Simpan kartu akses peserta"
+          cards={credentials}
           onClose={() => setCredentials(null)}
-        >
-          <p className="muted">
-            Kode sesi <strong>{credentials.code}</strong>. PIN hanya ditampilkan
-            saat dibuat. Simpan berkas ini dan bagikan setiap kartu hanya kepada
-            peserta yang sesuai.
-          </p>
-          <div className="my-5 max-h-72 space-y-3 overflow-y-auto">
-            {credentials.credentials.map((p) => (
-              <div key={p.id} className="rounded-lg border border-control p-4">
-                <p className="font-semibold">
-                  {p.code} · {p.name}
-                </p>
-                <p className="mt-2">
-                  PIN:{" "}
-                  <strong className="tabular-nums tracking-widest">
-                    {p.pin}
-                  </strong>
-                </p>
-              </div>
-            ))}
-          </div>
-          <Button
-            className="w-full"
-            onClick={() =>
-              downloadFile(
-                `kartu-akses-${credentials.code}.txt`,
-                [
-                  "Ruang Ujian",
-                  `Kode sesi: ${credentials.code}`,
-                  `Alamat: ${window.location.origin}`,
-                  ...credentials.credentials.map(
-                    (p) =>
-                      `\nNomor peserta: ${p.code}\nNama: ${p.name}\nPIN: ${p.pin}`,
-                  ),
-                ].join("\n"),
-              )
-            }
-          >
-            Unduh kartu akses
-          </Button>
-        </Modal>
+        />
       )}
       {confirm && (
         <Modal
