@@ -1,6 +1,6 @@
 # Rilis ujian Pancasila IV-A
 
-Target pengguna: ujian peserta sungguhan pada `https://ruang-ujian-git.pages.dev` (produksi, branch `main`) dan `https://staging.ruang-ujian-git.pages.dev` (preview, branch `staging`), 30 November 2026 pukul 21.00 WIB. Domain `ruang-ujian.pages.dev` sudah dipakai pihak lain. Proyek Direct Upload lama tetap di `https://ruang-ujian-961.pages.dev`, tetapi sumber rilis adalah proyek Pages yang terhubung ke GitHub.
+Target pengguna: ujian peserta sungguhan pada `https://ruang-ujian-git.pages.dev` (produksi, branch `main`) dan `https://staging.ruang-ujian-git.pages.dev` (preview, branch `staging`), 30 November 2026 pukul 21.00 WIB. Domain `ruang-ujian.pages.dev` reserved dan tidak bisa ditambahkan. Proyek Direct Upload lama tetap di `https://ruang-ujian-961.pages.dev`, tetapi sumber rilis adalah proyek Pages `ruang-ujian` yang terhubung ke GitHub; mengubah nama proyek tidak mengubah hostname.
 
 ## Paket soal
 
@@ -39,7 +39,7 @@ Pengujian lokal menggunakan PostgreSQL 14 pada port 55436, bukan proyek Supabase
 - [x] Edge Function `ruang-ujian-api` di-deploy dengan `--no-verify-jwt` karena proxy Pages tidak mengirim header Authorization.
 - [x] Rahasia disimpan di `.dev.vars` dan `.private/`, terabaikan Git; tidak ada kredensial terlacak di repo.
 - [x] `app_config` produksi memakai origin `https://ruang-ujian-git.pages.dev`.
-- [x] Cloudflare Pages project `ruang-ujian-git` terhubung ke `saipulbahri-it/ruangujian`, production branch `main`, auto deploy aktif.
+- [x] Cloudflare Pages project `ruang-ujian` terhubung ke `saipulbahri-it/ruangujian`, production branch `main`, auto deploy aktif.
 - [x] Build command `npm run build`, output `out`, secret `SUPABASE_API_URL` diset untuk Production dan Preview.
 - [x] Verifikasi produksi: `/api/health` `{"ok":true}`, login guru berhasil, daftar ujian 40 soal/90 menit, gambar `HTTP 200 image/jpeg`, origin asing ditolak.
 - [x] Preview/staging memakai database Supabase yang sama dengan produksi; sesi, peserta, dan hasil bersama.
