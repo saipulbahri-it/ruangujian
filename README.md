@@ -10,6 +10,17 @@ Platform ujian sekolah dengan frontend Next.js/Tailwind untuk Cloudflare Pages d
 
 Paket asli Pancasila IV-A 2026/2027 berisi 40 soal (30 PG, 5 isian, 5 uraian) dan empat gambar soal. Kunci disimpan di server terpisah dari payload siswa. Durasi awal 90 menit dapat diatur guru saat membuat sesi. Alur sudah diuji dengan PostgreSQL lokal dan diverifikasi di Supabase produksi untuk health, login guru, daftar soal, serta gambar. Ujian peserta lengkap masih menunggu roster dan persetujuan guru.
 
+## URL dan akses login
+
+| Profil       | Halaman peserta                             | Halaman guru                                    | Kata sandi guru                   |
+| ------------ | ------------------------------------------- | ----------------------------------------------- | --------------------------------- |
+| `production` | `https://ruang-ujian-sd.pages.dev/`         | `https://ruang-ujian-sd.pages.dev/guru`         | `.private/teacher-production.txt` |
+| `preview`    | `https://staging.ruang-ujian-sd.pages.dev/` | `https://staging.ruang-ujian-sd.pages.dev/guru` | `.private/teacher-production.txt` |
+| `local`      | `http://localhost:3000/`                    | `http://localhost:3000/guru`                    | `.private/teacher-local.txt`      |
+| `qa`         | `http://127.0.0.1:8788/`                    | `http://127.0.0.1:8788/guru`                    | `.private/teacher-qa.txt`         |
+
+Production dan Preview memakai database serta `app_config` yang sama, sehingga kata sandi guru produksi berlaku untuk keduanya. File kata sandi berada di `.private/` dan sengaja tidak masuk Git; jangan menyalin nilainya ke README, log, atau tiket. Untuk peserta, buka halaman peserta lalu masukkan **kode sesi**, **nomor peserta**, dan **PIN individual** dari kartu akses yang diunduh guru di `/guru`. Sesi produksi belum berisi roster asli; jangan memakai kode sesi uji `18E09B20` untuk ujian nyata.
+
 ## Pengembangan
 
 Gunakan Node.js 22+, npm, serta PostgreSQL pada `127.0.0.1:55436`. Tiga profil lingkungan tidak saling memakai file atau database:
