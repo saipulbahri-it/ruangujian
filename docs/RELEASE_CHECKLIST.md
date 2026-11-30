@@ -45,6 +45,7 @@ Profil `qa` memakai PostgreSQL 14 database `ruang_ujian_qa` pada port 55436, buk
 - [x] Build command `npm run build`, output `out`, secret `SUPABASE_API_URL` diset untuk Production dan Preview.
 - [x] Verifikasi produksi: `/api/health` `{"ok":true}`, login guru berhasil, daftar ujian 40 soal/90 menit, gambar `HTTP 200 image/jpeg`, origin asing ditolak.
 - [x] Preview/staging memakai database Supabase yang sama dengan produksi; sesi, peserta, dan hasil bersama.
+- [x] Kode `ecc5a40` sudah di-push ke `dev`, `main`, dan `staging`; Production dan Preview mendeploy otomatis dan menyajikan aset commit tersebut.
 - [ ] Uji alur peserta lengkap (masuk, autosave, submit, bukti) di produksi dan preview setelah roster dibuat.
 - [ ] Uji ekspor, backup/restore, kapasitas peserta, koreksi, dan publikasi pada proyek tujuan.
 - [ ] Masukkan roster peserta sebenarnya, simpan kartu akses dengan aman, dan pastikan hanya guru berwenang menerima akses guru.
@@ -56,4 +57,4 @@ Sesi dimulai sebagai draft. PIN hanya tampil saat dibuat atau diganti, dan disim
 
 Pengembangan lokal: `npm run dev:api` memakai `.private/local.vars`, database `ruang_ujian_local`, dan origin `http://localhost:3000`; jalankan `npm run dev` untuk frontend. Uji QA menyerupai Pages: `npm run dev:api:qa` memakai `.private/qa.vars`, database `ruang_ujian_qa`, dan origin `http://127.0.0.1:8788`, lalu `npm run build` dan `npm start -- --binding SUPABASE_API_URL=http://127.0.0.1:8791`. Port 8790 dikhususkan untuk profil `local`. Akses guru lokal, QA, dan produksi berturut-turut ada di `.private/teacher-local.txt`, `.private/teacher-qa.txt`, dan `.private/teacher-production.txt`. Semua tidak masuk Git dan tidak boleh dicetak ke log.
 
-Token akses sementara Supabase dan Cloudflare dibuat 30 November 2026 dan kedaluwarsa 7 Desember 2026. Situs berjalan tidak bergantung pada token tersebut, tetapi deploy atau administrasi berikutnya memerlukan token baru.
+Token akses sementara Supabase dan Cloudflare dibuat 30 November 2026 dan kedaluwarsa 7 Desember 2026. Situs dan deploy otomatis lewat Git tidak bergantung pada token lokal; administrasi melalui Wrangler CLI atau Supabase CLI memerlukan token baru setelah masa berlaku habis.
