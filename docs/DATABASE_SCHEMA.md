@@ -1,6 +1,6 @@
 # Skema Database Ruang Ujian
 
-Status: model konseptual berdasarkan [PRD](PRD.md). Dokumen ini belum merupakan migrasi SQL; kolom, tipe data, dan kebijakan RLS perlu dirinci sebelum implementasi.
+Status: model konseptual target berdasarkan [PRD](PRD.md). Implementasi awal single-school berada di `supabase/migrations/20261130105201_live_exam_postgresql.sql` dan `server/schema.sql`: skema privat `ruang_ujian`, RLS aktif, tanpa akses anon/authenticated. Implementasi ini mencakup paket soal, media, sesi, roster, sesi autentikasi aplikasi, percobaan/jawaban, koreksi, hasil dan audit; cakupan target akademik/multi-sekolah di bawah belum lengkap. PostgreSQL lokal sudah diuji; proyek Supabase tujuan belum dimigrasi.
 
 ## Kelompok entitas
 

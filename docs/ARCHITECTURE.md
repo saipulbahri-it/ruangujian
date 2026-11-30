@@ -1,6 +1,18 @@
 # Arsitektur Ruang Ujian
 
-Status: rancangan awal berdasarkan [PRD](PRD.md), belum diimplementasikan. Pemilihan stack dan hosting perlu ditetapkan sebelum implementasi.
+Status: rancangan target berdasarkan [PRD](PRD.md). Frontend Next.js/TypeScript/Tailwind sudah dipakai untuk iterasi lokal; Supabase, PWA, dan hosting belum diimplementasikan.
+
+## Implementasi iterasi 1
+
+Komponen interaktif berada di `src/components/`; halaman App Router di `src/app/`. `src/lib/model.ts` memvalidasi struktur data dengan Zod, sedangkan `src/lib/workspace.ts` menyimpan workspace demo dalam localStorage dan mendengarkan perubahan lintas tab. Data awal buatan untuk demo, tanpa data siswa atau kunci jawaban. Snapshot soal berada pada draft dan percobaan lokal. Penyimpanan lokal ini bukan mekanisme transaksi server atau antrean offline produksi. Konfigurasi Supabase belum dibaca oleh aplikasi.
+
+## Implementasi iterasi 2
+
+Frontend diekspor statis dari Next.js ke `out/` untuk Cloudflare Pages. Pages Functions meneruskan `/api/*` ke Supabase Edge Function melalui binding `SUPABASE_API_URL`. Backend mengakses PostgreSQL menggunakan `postgres` dan `SUPABASE_DB_URL`; migration berada di `supabase/migrations/`.
+
+Skema `ruang_ujian` tidak diekspos melalui Data API, RLS aktif, dan akses `anon`/`authenticated` dicabut. API melakukan otorisasi guru/pemilik percobaan, memakai cookie HttpOnly, dan memeriksa origin untuk mutasi. Transaksi dan row lock melindungi revisi/autosave/submit, sedangkan idempotency key mempertahankan bukti penerimaan yang sama pada retry.
+
+Login guru awal adalah akun pengelola aplikasi dengan password hash, bukan Supabase Auth. Target multi-sekolah dan penugasan guru belum diimplementasikan. Jawaban di browser disimpan sementara dalam localStorage, bukan IndexedDB. Berkas sumber soal/kunci dan hasil impor berada di folder yang diabaikan Git. Status live deployment dan verifikasi lokal tercatat pada [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
 
 ## Komponen yang diusulkan
 

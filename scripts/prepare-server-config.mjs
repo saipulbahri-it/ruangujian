@@ -1,0 +1,24 @@
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+const config = Object.fromEntries(
+  (await readFile(".private/production.vars", "utf8"))
+    .trim()
+    .split("\n")
+    .map((line) => {
+      const at = line.indexOf("=");
+      return [line.slice(0, at), line.slice(at + 1)];
+    }),
+);
+const q = (value) => "'" + String(value).replaceAll("'", "''") + "'";
+if (
+  !config.AUTH_SECRET ||
+  !config.TEACHER_PASSWORD_HASH ||
+  config.APP_ORIGIN !== "https://ruang-ujian.pages.dev"
+)
+  throw new Error("Konfigurasi produksi belum lengkap atau origin salah.");
+await mkdir(".private/import", { recursive: true });
+await writeFile(
+  ".private/import/app-config.sql",
+  `INSERT INTO ruang_ujian.app_config (id,auth_secret,teacher_password_hash,app_origin) VALUES (true,${q(config.AUTH_SECRET)},${q(config.TEACHER_PASSWORD_HASH)},${q(config.APP_ORIGIN)}) ON CONFLICT(id) DO NOTHING;\n`,
+  { mode: 0o600 },
+);
+console.log("SQL konfigurasi privat siap. Nilai rahasia tidak ditampilkan.");

@@ -31,4 +31,4 @@ P1 mencakup impor soal, QR, Google Sign-In guru, 2FA admin, dan analisis butir. 
 
 ## Kondisi awal repositori
 
-Struktur proyek dan dokumentasi tersedia. Implementasi aplikasi, migrasi, CI, serta pengujian belum tersedia pada branch ini. Prototipe dan paket dokumen historis berada di branch `docs/prd` dan belum menjadi bukti kesiapan backend atau produksi.
+Fondasi frontend dan backend ujian nyata tersedia: static export Next.js/Tailwind, proxy Cloudflare Pages, API Supabase Edge, skema privat PostgreSQL, 40 soal asli, PIN peserta, autosave, submit idempoten, koreksi dan publikasi. Verifikasi selesai pada PostgreSQL lokal; penerapan migration, deployment Edge/Pages, advisor Supabase dan penerimaan produksi belum selesai. [Checklist rilis](RELEASE_CHECKLIST.md) mencatat gerbang yang masih terbuka. Excel/PDF, remedial dan multi-sekolah tetap pekerjaan berikutnya.

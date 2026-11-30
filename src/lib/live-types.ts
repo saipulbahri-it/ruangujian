@@ -1,0 +1,71 @@
+export type LiveQuestion = {
+  id: string;
+  number: number;
+  type: "Pilihan ganda" | "Isian singkat" | "Uraian";
+  prompt: string;
+  options: string[];
+  maxScore: number;
+  media: { id: string; alt: string }[];
+};
+export type LiveExam = {
+  id: string;
+  title: string;
+  subject: string;
+  classroom: string;
+  duration: number;
+  questionCount: number;
+};
+export type LiveSession = {
+  id: string;
+  exam_id: string;
+  code: string;
+  status: "draft" | "open" | "closed";
+  duration_minutes: number;
+  title: string;
+  classroom: string;
+  published: number;
+  participants: number;
+  submitted: number;
+  started: number;
+};
+export type Receipt = {
+  id: string;
+  acceptedAt: number;
+  answered: number;
+  revision: number;
+  hash: string;
+};
+export type LiveAttempt = {
+  id: string;
+  title: string;
+  classroom: string;
+  name: string;
+  code: string;
+  sessionId: string;
+  sessionStatus: string;
+  questions: LiveQuestion[];
+  answers: Record<string, string>;
+  flagged: string[];
+  revision: number;
+  endsAt: number;
+  serverNow: number;
+  receipt: Receipt | null;
+  result: { score: number; maxScore: number; value: number } | null;
+};
+export type ManualScore = { score: number | null; note: string };
+export type TeacherAttempt = {
+  id: string;
+  name: string;
+  code: string;
+  revision: number;
+  ends_at: number;
+  submitted_at: number | null;
+  answers: Record<string, string>;
+  questions: LiveQuestion[];
+  manual: Record<string, ManualScore>;
+  gradeRevision: number;
+  automaticScore: number;
+  pending: number;
+  maxScore: number;
+  answerKey: Record<string, { correctIndex?: number; rubric?: string }>;
+};

@@ -1,6 +1,25 @@
 # Spesifikasi API Ruang Ujian
 
-Status: rancangan kebutuhan API berdasarkan [PRD](PRD.md). Endpoint belum diimplementasikan; kontrak payload dan autentikasi belum final.
+Status: daftar kebutuhan target berdasarkan [PRD](PRD.md). Endpoint operasional awal sudah diimplementasikan pada `server/api.ts` untuk Supabase Edge dan diuji di PostgreSQL lokal. Rincian API aktif di bawah berbeda dari daftar kebutuhan target; belum di-deploy ke produksi.
+
+## API operasional awal
+
+- `POST /api/teacher/login`, `POST /api/teacher/logout`: sesi akun pengelola dengan cookie HttpOnly.
+- `POST /api/exam/join`, `GET /api/student/me`, `POST /api/student/logout`: akses roster/PIN individual.
+- `POST /api/attempts/start`, `GET /api/attempts/:id`: mulai/resume milik peserta.
+- `POST /api/attempts/:id/answers`: autosave dengan revision.
+- `POST /api/attempts/:id/submit`: finalisasi atomik dengan idempotencyKey dan bukti.
+- `POST /api/attempts/:id/finalize-expired`: finalisasi hanya data yang sudah diterima server setelah tenggat/penutupan.
+- `GET /api/media/:id`: media soal dengan autentikasi dan cakupan percobaan.
+- `GET /api/teacher/exams`, `GET /api/teacher/exams/:id`: katalog dan soal/kunci privat guru.
+- `GET/POST /api/teacher/sessions`, `POST /api/teacher/sessions/:id/status`: sesi/roster dan buka/tutup.
+- `GET /api/teacher/sessions/:id/participants`: monitoring.
+- `POST /api/teacher/participants/:id/reset-pin`: ganti PIN dan cabut sesi login.
+- `GET /api/teacher/attempts/:id`, `POST /api/teacher/attempts/:id/grade`, `POST /api/teacher/attempts/:id/finalize`: koreksi dan finalisasi guru.
+- `POST /api/teacher/sessions/:id/publish`, `POST /api/teacher/sessions/:id/unpublish`: penerbitan/penarikan nilai.
+- `GET /api/teacher/sessions/:id/export`: arsip JSON jawaban, bukan Excel/PDF.
+
+Mutasi memerlukan JSON dan header Origin domain aplikasi yang sesuai. Login diverifikasi server; hasil belum terbit tidak dikirim ke siswa. Jenis payload frontend/backend berada di `src/lib/live-types.ts`.
 
 ## Endpoint yang direncanakan
 

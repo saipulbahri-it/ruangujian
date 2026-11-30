@@ -1,43 +1,67 @@
 # Ruang Ujian
 
-Platform ujian digital sekolah untuk pengelolaan soal, pelaksanaan ujian, koreksi, dan laporan hasil belajar. Target awal adalah SD/MI.
+Platform ujian sekolah dengan frontend Next.js/Tailwind untuk Cloudflare Pages dan backend Supabase Edge Functions/PostgreSQL. Target deployment: `https://ruang-ujian.pages.dev`. **Deployment produksi belum dilakukan** karena akses admin proyek Supabase tujuan belum tersedia pada koneksi. `.env.local` sudah mengarah ke `hyegkcsezfiawhudctor`, tetapi plugin belum memiliki izin proyek itu.
 
-Repositori ini berisi struktur awal dan rancangan pengembangan. Aplikasi, migrasi database, dan pengujian belum diimplementasikan. Stack Next.js, TypeScript, dan Supabase masih berupa usulan dalam PRD.
+## Alur ujian nyata
 
-## Struktur proyek
+- `/`: peserta masuk dengan kode sesi, nomor peserta, dan PIN individual dari guru.
+- `/ujian`: konfirmasi identitas, pengerjaan satu soal per layar, jawaban lokal dan sinkronisasi server, tinjau, lalu bukti pengumpulan.
+- `/guru`: login guru, tinjau soal/kunci, buat roster dan sesi, unduh kartu akses, buka/tutup sesi, monitoring, koreksi dan publikasi nilai.
 
-```text
-ruang-ujian/
-├── docs/
-│   ├── PRD.md
-│   ├── ARCHITECTURE.md
-│   ├── DATABASE_SCHEMA.md
-│   ├── UI_UX_GUIDELINES.md
-│   ├── API_SPECIFICATION.md
-│   └── DEVELOPMENT_ROADMAP.md
-├── src/
-├── public/
-├── supabase/
-├── tests/
-├── README.md
-└── .env.example
+Paket asli Pancasila IV-A 2026/2027 berisi 40 soal (30 PG, 5 isian, 5 uraian) dan empat gambar soal. Kunci disimpan di server terpisah dari payload siswa. Durasi awal 90 menit dapat diatur guru saat membuat sesi. Seluruh alur saat ini sudah diuji dengan PostgreSQL lokal; belum diuji di proyek Supabase produksi.
+
+## Pengembangan
+
+Gunakan Node.js 22+, npm, serta PostgreSQL untuk pengujian API lokal.
+
+```sh
+npm ci
+npm run import:exam
+node scripts/setup-access.mjs
+npm run dev:api
 ```
+
+Importer membutuhkan dua dokumen asli di `bank-soal/sd/`, yang sengaja tidak masuk Git. Data hasil impor dan akses guru disimpan di `.private/`, juga diabaikan Git. Database lokal pada Mac pengembangan memakai port 55436, skema `ruang_ujian`, dan diinisialisasi dengan `server/schema.sql` serta `.private/import/catalog.sql`.
+
+Di terminal lain:
+
+```sh
+npm run build
+npm start -- --binding SUPABASE_API_URL=http://127.0.0.1:8790
+```
+
+Buka `http://127.0.0.1:8788`. Akses guru lokal tersimpan di `.private/teacher-local.txt`. Jangan memakai kredensial lokal untuk produksi.
+
+`npm run dev` menjalankan frontend Next.js pada port 3000, tanpa proxy API. Untuk workspace demo iterasi pertama, gunakan `npm run dev:demo`; data demo hanya tersimpan dalam browser dan tidak dikirim ke server. Mode produksi tidak merilis halaman demo bank soal/pembuat draft/simulasi.
+
+## Pemeriksaan
+
+```sh
+npm run lint
+npm run typecheck
+npm run build
+npm run test:live
+npm test
+```
+
+`test:live` menjalankan lima skenario API/browser/PostgreSQL melalui port 8788 dan backend lokal 8790. `npm test` menjalankan 15 regresi demo pada port 3100. Playwright memakai Google Chrome lokal. Bukti gambar berada di `.local/qa-live/` dan `.local/qa/`; trace kegagalan berada di `test-results/`. Jangan menjalankan build dan dev/test Next.js secara bersamaan karena keduanya memakai `.next/`.
+
+## Deployment dan batas saat ini
+
+Ikuti [checklist rilis](docs/RELEASE_CHECKLIST.md). Migrasi PostgreSQL berada di `supabase/migrations/`; backend membaca `SUPABASE_DB_URL` yang disediakan Supabase Edge. Config autentikasi aplikasi berada di skema privat `ruang_ujian.app_config`. Pages hanya memerlukan URL backend pada binding `SUPABASE_API_URL`; kredensial database tidak pernah masuk frontend.
+
+Tersedia koreksi PG server, koreksi tertulis manual, publikasi dan ekspor arsip JSON. Excel/PDF, remedial, isolasi multi-sekolah, Supabase Auth untuk akun guru individual, pemulihan backup teruji, dan uji kapasitas produksi masih merupakan pekerjaan berikutnya. Login guru awal memakai satu akun pengelola yang dilindungi password; akses siswa memakai roster dan PIN individual.
 
 ## Dokumentasi
 
-- [PRD](docs/PRD.md): kebutuhan produk, prioritas, dan kriteria penerimaan.
-- [Arsitektur](docs/ARCHITECTURE.md): pembagian komponen dan alur data.
-- [Skema database](docs/DATABASE_SCHEMA.md): entitas, relasi, dan aturan integritas.
-- [Panduan UI/UX](docs/UI_UX_GUIDELINES.md): arah visual dan interaksi siswa/guru.
-- [Spesifikasi API](docs/API_SPECIFICATION.md): rancangan kontrak API.
-- [Roadmap pengembangan](docs/DEVELOPMENT_ROADMAP.md): tahapan dan syarat penyelesaian.
+- [PRD](docs/PRD.md)
+- [Arsitektur](docs/ARCHITECTURE.md)
+- [Skema database](docs/DATABASE_SCHEMA.md)
+- [UI/UX](docs/UI_UX_GUIDELINES.md)
+- [Spesifikasi API](docs/API_SPECIFICATION.md)
+- [Roadmap](docs/DEVELOPMENT_ROADMAP.md)
+- [Task plan](docs/TASKS.md)
+- [Checklist UI/UX Tailwind](docs/UI_UX_CHECKLIST.md)
+- [Checklist rilis](docs/RELEASE_CHECKLIST.md)
 
-## Persiapan pengembangan
-
-1. Baca PRD dan keputusan yang masih membutuhkan persetujuan.
-2. Salin `.env.example` menjadi `.env.local` saat mulai menghubungkan layanan.
-3. Isi konfigurasi dari proyek Supabase development; simpan rahasia hanya di lingkungan server.
-
-Belum tersedia perintah instalasi, build, atau menjalankan aplikasi karena `package.json` dan kode aplikasi belum dibuat. Folder kosong memakai `.gitkeep` agar tersimpan di Git.
-
-PRD berasal dari paket dokumentasi pada branch `docs/prd`. Berkas referensi internal dan versi Word/PDF tetap berada di branch tersebut.
+Dokumen rancangan awal tetap menjadi acuan pengembangan; implementasi iterasi ujian nyata memiliki cakupan yang dijelaskan dalam checklist rilis. Paket Word/PDF dan prototipe historis berada di branch `docs/prd`.

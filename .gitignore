@@ -11,6 +11,12 @@ desktop.ini
 
 # Data lokal dan bank soal (termasuk kunci jawaban)
 .local/
+.private/
+.wrangler/
+supabase/.temp/
+supabase/.branches/
+.dev.vars
+.dev.vars.*
 bank-soal/
 
 # Dependensi dan hasil build (Next.js/Node)
@@ -19,6 +25,8 @@ node_modules/
 out/
 dist/
 coverage/
+playwright-report/
+test-results/
 *.tsbuildinfo
 
 # Konfigurasi lingkungan dan rahasia

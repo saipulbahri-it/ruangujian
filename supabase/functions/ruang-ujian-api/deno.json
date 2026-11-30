@@ -1,0 +1,4 @@
+{
+  "imports": { "postgres": "npm:postgres@3.4.8", "zod": "npm:zod@4.6.7" },
+  "compilerOptions": { "lib": ["deno.window", "dom", "dom.iterable"] }
+}

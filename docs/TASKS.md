@@ -1,0 +1,50 @@
+# Task plan pengembangan
+
+Iterasi 1: fondasi aplikasi dan alur interaktif lokal. Semua data contoh diberi label demo; tidak memakai bank soal lokal atau data siswa asli. Penyelesaian iterasi ini belum berarti MVP produksi selesai.
+
+## Iterasi 1 — selesai
+
+- [x] T01 — Pasang Next.js App Router, TypeScript, Tailwind, lint, dan tooling pengujian.
+- [x] T02 — Buat token desain dan shell responsif guru dengan navigasi nyata.
+- [x] T03 — Dashboard yang menghitung ringkasan dari data demo, pencarian/filter ujian, dan keadaan kosong.
+- [x] T04 — Bank soal: tambah, edit, hapus, cari/filter, validasi, dan persistensi lokal.
+- [x] T05 — Pembuat draft ujian: pilih soal sesuai mapel, nama, kelas, durasi, snapshot, dan validasi.
+- [x] T06 — Simulasi siswa: satu soal per layar, navigasi, ragu-ragu, simpan lokal, lanjut setelah refresh, ringkasan, dan penyelesaian demo.
+- [x] T07 — Checklist UI/UX Tailwind dan pengujian browser desktop/mobile serta keyboard.
+- [x] T08 — Lint, typecheck, build produksi, pengujian alur penting, dan dokumentasi hasil.
+
+Verifikasi: `npm run lint`, `npm run typecheck`, `npm run build`, dan 15 skenario Playwright Chrome. Screenshot desktop/mobile dan pembesaran teks dihasilkan pada `.local/qa/` (diabaikan Git). Detail dan batas pemeriksaan berada di [UI_UX_CHECKLIST.md](UI_UX_CHECKLIST.md).
+
+## Iterasi 2 — soal nyata dan backend PostgreSQL
+
+- [x] T15 — Ekstraksi 40 soal asli, empat gambar, kunci/rubrik privat, serta checksum sumber.
+- [x] T16 — Skema PostgreSQL privat dengan RLS dan migration Supabase.
+- [x] T17 — API akses guru/peserta, roster, PIN, sesi dan snapshot server.
+- [x] T18 — Autosave/revisi, timer server, transaksi dan submit idempoten dengan bukti.
+- [x] T19 — Layar peserta serta panel guru; koreksi server dan publikasi yang memerlukan koreksi lengkap.
+- [x] T20 — Lima skenario API/browser/PostgreSQL lokal, regresi demo, lint, typecheck dan build.
+- [ ] T21 — Akses admin proyek Supabase tujuan tersedia. `.env.local` mengarah ke `hyegkcsezfiawhudctor`, tetapi koneksi plugin belum memiliki izin proyek itu.
+- [ ] T22 — Proyek Supabase baru, migration/import, konfigurasi privat, dan Edge Function di-deploy serta diverifikasi.
+- [ ] T23 — Deploy Cloudflare Pages `ruang-ujian.pages.dev` dan verifikasi pengumpulan end-to-end di produksi.
+- [ ] T24 — Roster sebenarnya, pemeriksaan guru, backup/restore, kapasitas peserta dan persetujuan pilot.
+
+Rincian hasil dan gerbang produksi: [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md). D1 tidak digunakan; target database adalah Supabase PostgreSQL sesuai instruksi pengguna.
+
+## Iterasi berikutnya — belum selesai
+
+- [ ] T09 — Supabase development: migrasi skema, Auth guru/admin, RLS, dan pengujian batas sekolah/penugasan.
+- [ ] T10 — Data akademik dan roster peserta dengan akses individual yang diverifikasi server.
+- [ ] T11 — API ujian, snapshot server, kunci terpisah, timer server, dan submit atomik/idempoten.
+- [ ] T12 — IndexedDB, antrean sinkronisasi, konflik revisi, dan kebijakan offline terlambat.
+- [ ] T13 — Monitoring server, remedial, koreksi manual/PG server, dan publikasi hasil.
+- [ ] T14 — Excel/PDF, audit, retensi, pemulihan backup, uji beban, dan pilot guru.
+
+## Arah desain sebelum implementasi
+
+Pengguna utama iterasi ini adalah guru SD yang menyiapkan ujian dan siswa yang mencoba alur pengerjaan. Halaman awal adalah meja kerja guru, dengan daftar ujian sebagai titik fokus; bukan halaman pemasaran.
+
+Palet mengikuti PRD: primary `#174538`, secondary `#367D66`, accent `#DBF18F`, background `#F3F6EE`, text `#19362C`; putih untuk permukaan. System UI dipilih agar tidak memuat font eksternal dan tetap terbaca pada perangkat sekolah. Aksen hanya untuk tindakan utama; hijau tua menyatukan navigasi dan penanda pilihan. Sudut 8 px pada kontrol dan 12 px pada panel; bayangan hanya untuk dialog.
+
+Desktop: sidebar → header ringkas → pengantar dan aksi → ringkasan horizontal → daftar ujian dan panel panduan. Mobile: header → tiga tujuan navigasi dengan ikon di atas label → konten satu kolom. Navigasi dapat bergulir di dalam wadah saat pembesaran teks memerlukannya. Teks rata kiri, angka tabular pada durasi/progres. ENERGY 1, RHYTHM 2, MOTION 1; tanpa animasi otomatis. Identitas berasal dari bingkai hijau dan bentuk lembar jawaban pada logo, dengan angka nomor soal yang punya fungsi navigasi.
+
+Tinjauan arah: daftar ujian dan bank soal lebih tepat daripada hero, statistik peserta fiktif, atau kartu fitur. Ringkasan harus berasal dari data yang tersedia. Tema terang mengikuti PRD; tidak ada kebutuhan tema gelap pada iterasi ini.
