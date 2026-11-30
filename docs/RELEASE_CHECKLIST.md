@@ -1,6 +1,6 @@
 # Rilis ujian Pancasila IV-A
 
-Target pengguna: ujian peserta sungguhan pada `https://ruang-ujian-git.pages.dev` (produksi, branch `main`) dan `https://staging.ruang-ujian-git.pages.dev` (preview, branch `staging`), 30 November 2026 pukul 21.00 WIB. Domain `ruang-ujian.pages.dev` reserved dan tidak bisa ditambahkan. Proyek Direct Upload lama tetap di `https://ruang-ujian-961.pages.dev`, tetapi sumber rilis adalah proyek Pages `ruang-ujian` yang terhubung ke GitHub; mengubah nama proyek tidak mengubah hostname.
+Target pengguna: ujian peserta sungguhan pada `https://ruang-ujian-sd.pages.dev` (produksi, branch `main`) dan `https://staging.ruang-ujian-sd.pages.dev` (preview, branch `staging`), 30 November 2026 pukul 21.00 WIB. Domain `ruang-ujian.pages.dev` dipakai aplikasi lain dan ditolak Cloudflare, sehingga proyek Pages baru dibuat dengan nama `ruang-ujian-sd`. Proyek lama tetap tersedia sebagai fallback.
 
 ## Paket soal
 
@@ -38,8 +38,8 @@ Pengujian lokal menggunakan PostgreSQL 14 pada port 55436, bukan proyek Supabase
 - [x] Koneksi DB memakai transaction pooler `aws-1-ap-southeast-1.pooler.supabase.com:6543`; direct DB tidak terjangkau dari Mac.
 - [x] Edge Function `ruang-ujian-api` di-deploy dengan `--no-verify-jwt` karena proxy Pages tidak mengirim header Authorization.
 - [x] Rahasia disimpan di `.dev.vars` dan `.private/`, terabaikan Git; tidak ada kredensial terlacak di repo.
-- [x] `app_config` produksi memakai origin `https://ruang-ujian-git.pages.dev`.
-- [x] Cloudflare Pages project `ruang-ujian` terhubung ke `saipulbahri-it/ruangujian`, production branch `main`, auto deploy aktif.
+- [x] `app_config` produksi memakai origin `https://ruang-ujian-sd.pages.dev`.
+- [x] Cloudflare Pages project `ruang-ujian-sd` terhubung ke `saipulbahri-it/ruangujian`, production branch `main`, auto deploy aktif.
 - [x] Build command `npm run build`, output `out`, secret `SUPABASE_API_URL` diset untuk Production dan Preview.
 - [x] Verifikasi produksi: `/api/health` `{"ok":true}`, login guru berhasil, daftar ujian 40 soal/90 menit, gambar `HTTP 200 image/jpeg`, origin asing ditolak.
 - [x] Preview/staging memakai database Supabase yang sama dengan produksi; sesi, peserta, dan hasil bersama.

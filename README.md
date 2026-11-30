@@ -1,6 +1,6 @@
 # Ruang Ujian
 
-Platform ujian sekolah dengan frontend Next.js/Tailwind untuk Cloudflare Pages dan backend Supabase Edge Functions/PostgreSQL. Proyek Pages `ruang-ujian` terhubung ke GitHub: produksi `https://ruang-ujian-git.pages.dev` (branch `main`), preview `https://staging.ruang-ujian-git.pages.dev` (branch `staging`). Hostname `ruang-ujian.pages.dev` tidak tersedia. Keduanya memakai Supabase project `hyegkcsezfiawhudctor`.
+Platform ujian sekolah dengan frontend Next.js/Tailwind untuk Cloudflare Pages dan backend Supabase Edge Functions/PostgreSQL. Proyek Pages `ruang-ujian-sd` terhubung ke GitHub: produksi `https://ruang-ujian-sd.pages.dev` (branch `main`), preview `https://staging.ruang-ujian-sd.pages.dev` (branch `staging`). Hostname `ruang-ujian.pages.dev` dipakai pihak lain. Keduanya memakai Supabase project `hyegkcsezfiawhudctor`.
 
 ## Alur ujian nyata
 
