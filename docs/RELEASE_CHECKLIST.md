@@ -1,6 +1,6 @@
 # Rilis ujian Pancasila IV-A
 
-Target pengguna: ujian peserta sungguhan pada `https://ruang-ujian.pages.dev`, 30 November 2026 pukul 21.00 WIB. Dokumen ini mencatat hasil lokal dan pekerjaan produksi yang belum selesai. Belum dinyatakan siap dipakai peserta.
+Target pengguna: ujian peserta sungguhan pada `https://ruang-ujian-git.pages.dev` (produksi, branch `main`) dan `https://staging.ruang-ujian-git.pages.dev` (preview, branch `staging`), 30 November 2026 pukul 21.00 WIB. Domain `ruang-ujian.pages.dev` sudah dipakai pihak lain. Proyek Direct Upload lama tetap di `https://ruang-ujian-961.pages.dev`, tetapi sumber rilis adalah proyek Pages yang terhubung ke GitHub.
 
 ## Paket soal
 
@@ -10,6 +10,7 @@ Target pengguna: ujian peserta sungguhan pada `https://ruang-ujian.pages.dev`, 3
 - [x] Sertakan empat gambar pada soal 4, 12, 14, dan 26; gambar header tidak diimpor.
 - [x] Pisahkan kunci dan rubrik dari dokumen kunci. Bagian kunci yang juga tertanam pada akhir dokumen soal tidak masuk payload peserta.
 - [x] Validasi skor maksimum 80; PG maksimal 30 dan tertulis maksimal 50.
+- [x] Impor produksi: 1 paket ujian dan 4 media tanpa `DELETE`/`DROP`.
 - [ ] Guru memeriksa seluruh soal, gambar, kunci, rubrik, dan durasi sebelum membuka sesi produksi.
 
 Checksum SHA-256 sumber: `78f4f473a01927184a4fd0a69b9c84fa1667c9aa27f748735ba6c81112be341c`. Importer menghasilkan data dan SQL di `.private/import/`, yang diabaikan Git. Dokumen asli dan kunci tidak disalin ke `public/` atau bundle frontend.
@@ -18,7 +19,7 @@ Checksum SHA-256 sumber: `78f4f473a01927184a4fd0a69b9c84fa1667c9aa27f748735ba6c8
 
 - [x] Cloudflare Pages static export + Pages Functions sebagai proxy API.
 - [x] Backend TypeScript untuk Supabase Edge Functions dan PostgreSQL.
-- [x] Skema privat `ruang_ujian`, RLS aktif; hak akses `anon`/`authenticated` dicabut. Data tidak diekspos melalui Supabase Data API.
+- [x] Skema privat `ruang_ujian`, RLS aktif; hak akses `anon`/`authenticated` dicabut.
 - [x] Login guru dan PIN individual peserta, cookie HttpOnly, revocation PIN, serta pembatasan percobaan login.
 - [x] Sesi draft/open/closed; roster dibuat guru dan kartu akses diunduh sebelum sesi dibuka.
 - [x] Timer server, revisi jawaban, transaksi dengan row lock, dan submit idempoten.
@@ -29,21 +30,21 @@ Checksum SHA-256 sumber: `78f4f473a01927184a4fd0a69b9c84fa1667c9aa27f748735ba6c8
 - [x] Lint, typecheck, build static, 15 regresi demo serta 5 pengujian API/browser/PostgreSQL lokal.
 - [x] Screenshot guru desktop, soal bergambar mobile, dan bukti pengumpulan ditinjau di `.local/qa-live/`.
 
-Pengujian lokal menggunakan PostgreSQL 14 pada port 55436, bukan proyek Supabase terkelola. Lima skenario live mencakup: API auth/akses silang/revisi/idempotensi/koreksi/publikasi; browser siswa offline/refresh/submit; CSRF/submit paralel/tenggat/revocation; UI guru; serta pemeriksaan skema/RLS. Keberhasilan lokal belum membuktikan perilaku runtime Edge produksi.
+Pengujian lokal menggunakan PostgreSQL 14 pada port 55436, bukan proyek Supabase terkelola. Lima skenario live mencakup: API auth/akses silang/revisi/idempotensi/koreksi/publikasi; browser siswa offline/refresh/submit; CSRF/submit paralel/tenggat/revocation; UI guru; serta pemeriksaan skema/RLS.
 
-## Gerbang deployment yang masih terbuka
+## Deployment produksi dan preview
 
-- [ ] Akses admin proyek Supabase tujuan tersedia. `.env.local` mengarah ke `hyegkcsezfiawhudctor`, tetapi plugin menolak akses proyek itu; koneksi hanya menampilkan organisasi `SaibaPNA`. Publishable key tidak cukup untuk migrasi/deployment.
-- [ ] Biaya proyek diperiksa untuk organisasi tujuan; biaya nonnol disetujui sebelum membuat proyek.
-- [ ] Buat proyek Supabase Ruang Ujian yang terpisah, lalu verifikasi status sehat.
-- [ ] Terapkan migrasi di `supabase/migrations/` pada proyek tujuan yang sudah diverifikasi.
-- [ ] Impor `.private/import/catalog.sql`, verifikasi jumlah soal/media dan akses anonim, lalu jalankan advisor Supabase.
-- [ ] Buat akses produksi memakai `node scripts/setup-access.mjs --production` dan `node scripts/prepare-server-config.mjs`.
-- [ ] Terapkan `.private/import/app-config.sql` hanya ke proyek Ruang Ujian; jangan tampilkan secret pada log/chat.
-- [ ] Deploy `supabase/functions/ruang-ujian-api/` bersama dependensi `server/` dan `src/lib/live-types.ts`. Function memakai autentikasi aplikasi sendiri; gateway JWT boleh dimatikan untuk endpoint login ini.
-- [ ] Buat/verifikasi Pages project `ruang-ujian`, set binding `SUPABASE_API_URL` ke URL function tersebut, dan deploy `out/` + Functions.
-- [ ] Uji HTTP/HTTPS, login, cookie, soal/gambar, autosave dan submit/retry pada domain produksi.
-- [ ] Uji ekspor dan pemulihan backup, kapasitas peserta yang direncanakan, serta koreksi/publikasi pada proyek tujuan.
+- [x] Supabase project `hyegkcsezfiawhudctor`; migrasi menghasilkan 9 tabel di schema `ruang_ujian` dengan RLS aktif.
+- [x] Koneksi DB memakai transaction pooler `aws-1-ap-southeast-1.pooler.supabase.com:6543`; direct DB tidak terjangkau dari Mac.
+- [x] Edge Function `ruang-ujian-api` di-deploy dengan `--no-verify-jwt` karena proxy Pages tidak mengirim header Authorization.
+- [x] Rahasia disimpan di `.dev.vars` dan `.private/`, terabaikan Git; tidak ada kredensial terlacak di repo.
+- [x] `app_config` produksi memakai origin `https://ruang-ujian-git.pages.dev`.
+- [x] Cloudflare Pages project `ruang-ujian-git` terhubung ke `saipulbahri-it/ruangujian`, production branch `main`, auto deploy aktif.
+- [x] Build command `npm run build`, output `out`, secret `SUPABASE_API_URL` diset untuk Production dan Preview.
+- [x] Verifikasi produksi: `/api/health` `{"ok":true}`, login guru berhasil, daftar ujian 40 soal/90 menit, gambar `HTTP 200 image/jpeg`, origin asing ditolak.
+- [x] Preview/staging memakai database Supabase yang sama dengan produksi; sesi, peserta, dan hasil bersama.
+- [ ] Uji alur peserta lengkap (masuk, autosave, submit, bukti) di produksi dan preview setelah roster dibuat.
+- [ ] Uji ekspor, backup/restore, kapasitas peserta, koreksi, dan publikasi pada proyek tujuan.
 - [ ] Masukkan roster peserta sebenarnya, simpan kartu akses dengan aman, dan pastikan hanya guru berwenang menerima akses guru.
 - [ ] Guru menyetujui pilot sebelum membuka sesi produksi. Jangan membuka sesi hanya karena jam target sudah tiba.
 
@@ -51,4 +52,6 @@ Pengujian lokal menggunakan PostgreSQL 14 pada port 55436, bukan proyek Supabase
 
 Sesi dimulai sebagai draft. PIN hanya tampil saat dibuat atau diganti, dan disimpan sebagai hash dalam database. Penggantian PIN mencabut sesi login peserta, tetapi mempertahankan jawaban. Finalisasi guru setelah sesi ditutup tidak memasukkan jawaban lokal yang belum diterima server. Arsip JSON adalah fitur awal; Excel/PDF dan remedial belum diimplementasikan pada backend ini.
 
-Untuk uji lokal yang sudah disiapkan di Mac ini: `npm run dev:api`, lalu `npm run build` dan `npm start -- --binding SUPABASE_API_URL=http://127.0.0.1:8790`. Buka `http://127.0.0.1:8788`. Akses guru lokal berada pada `.private/teacher-local.txt`, tidak masuk Git. Pengujian mengasumsikan database lokal diinisialisasi dengan `server/schema.sql` dan `.private/import/catalog.sql`.
+Untuk uji lokal menyerupai Pages: `npm run dev:api`, lalu `npm run build` dan `npx wrangler pages dev out --ip 127.0.0.1 --port 3000 --binding SUPABASE_API_URL=http://127.0.0.1:8790`. Buka `http://localhost:3000`. Akses guru lokal berada pada `.private/teacher-local.txt`; produksi pada `.private/teacher-production.txt`. Keduanya tidak masuk Git dan tidak boleh dicetak ke log.
+
+Token akses sementara Supabase dan Cloudflare dibuat 30 November 2026 dan kedaluwarsa 7 Desember 2026. Situs berjalan tidak bergantung pada token tersebut, tetapi deploy atau administrasi berikutnya memerlukan token baru.

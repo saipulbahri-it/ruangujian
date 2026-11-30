@@ -32,7 +32,7 @@ const hash = `pbkdf2:100000:${salt}:${Buffer.from(bits).toString("hex")}`;
 await mkdir(".private", { recursive: true });
 await writeFile(
   path,
-  `APP_ORIGIN=${production ? "https://ruang-ujian.pages.dev" : "http://127.0.0.1:8788"}\nAUTH_SECRET=${pepper}\nTEACHER_PASSWORD_HASH=${hash}\n`,
+  `APP_ORIGIN=${production ? "https://ruang-ujian-git.pages.dev" : "http://127.0.0.1:8788"}\nAUTH_SECRET=${pepper}\nTEACHER_PASSWORD_HASH=${hash}\n`,
   { mode: 0o600 },
 );
 const accessPath = production
@@ -40,7 +40,7 @@ const accessPath = production
   : ".private/teacher-local.txt";
 await writeFile(
   accessPath,
-  `Ruang Ujian — akses guru ${production ? "produksi" : "lokal"}\nKata sandi: ${password}\nHalaman: ${production ? "https://ruang-ujian.pages.dev" : "http://127.0.0.1:8788"}/guru\nJangan membagikan akses guru kepada peserta.\n`,
+  `Ruang Ujian — akses guru ${production ? "produksi" : "lokal"}\nKata sandi: ${password}\nHalaman: ${production ? "https://ruang-ujian-git.pages.dev" : "http://127.0.0.1:8788"}/guru\nJangan membagikan akses guru kepada peserta.\n`,
   { mode: 0o600 },
 );
 console.log(

@@ -1,6 +1,6 @@
 # Ruang Ujian
 
-Platform ujian sekolah dengan frontend Next.js/Tailwind untuk Cloudflare Pages dan backend Supabase Edge Functions/PostgreSQL. Target deployment: `https://ruang-ujian.pages.dev`. **Deployment produksi belum dilakukan** karena akses admin proyek Supabase tujuan belum tersedia pada koneksi. `.env.local` sudah mengarah ke `hyegkcsezfiawhudctor`, tetapi plugin belum memiliki izin proyek itu.
+Platform ujian sekolah dengan frontend Next.js/Tailwind untuk Cloudflare Pages dan backend Supabase Edge Functions/PostgreSQL. Produksi: `https://ruang-ujian-git.pages.dev` (branch `main`), preview: `https://staging.ruang-ujian-git.pages.dev` (branch `staging`). Keduanya memakai Supabase project `hyegkcsezfiawhudctor`.
 
 ## Alur ujian nyata
 
@@ -8,7 +8,7 @@ Platform ujian sekolah dengan frontend Next.js/Tailwind untuk Cloudflare Pages d
 - `/ujian`: konfirmasi identitas, pengerjaan satu soal per layar, jawaban lokal dan sinkronisasi server, tinjau, lalu bukti pengumpulan.
 - `/guru`: login guru, tinjau soal/kunci, buat roster dan sesi, unduh kartu akses, buka/tutup sesi, monitoring, koreksi dan publikasi nilai.
 
-Paket asli Pancasila IV-A 2026/2027 berisi 40 soal (30 PG, 5 isian, 5 uraian) dan empat gambar soal. Kunci disimpan di server terpisah dari payload siswa. Durasi awal 90 menit dapat diatur guru saat membuat sesi. Seluruh alur saat ini sudah diuji dengan PostgreSQL lokal; belum diuji di proyek Supabase produksi.
+Paket asli Pancasila IV-A 2026/2027 berisi 40 soal (30 PG, 5 isian, 5 uraian) dan empat gambar soal. Kunci disimpan di server terpisah dari payload siswa. Durasi awal 90 menit dapat diatur guru saat membuat sesi. Alur sudah diuji dengan PostgreSQL lokal dan diverifikasi di Supabase produksi untuk health, login guru, daftar soal, serta gambar. Ujian peserta lengkap masih menunggu roster dan persetujuan guru.
 
 ## Pengembangan
 

@@ -635,7 +635,7 @@ export function TeacherRoom() {
                 [
                   "Ruang Ujian",
                   `Kode sesi: ${credentials.code}`,
-                  "Alamat: https://ruang-ujian.pages.dev",
+                  "Alamat: https://ruang-ujian-git.pages.dev",
                   ...credentials.credentials.map(
                     (p) =>
                       `\nNomor peserta: ${p.code}\nNama: ${p.name}\nPIN: ${p.pin}`,

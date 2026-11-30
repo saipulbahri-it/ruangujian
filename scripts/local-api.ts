@@ -34,7 +34,7 @@ const connection = postgres(databaseUrl, {
 );
 const env = {
   DB: new Database(connection, connection),
-  APP_ORIGIN: "http://127.0.0.1:8788",
+  APP_ORIGIN: process.env.LOCAL_APP_ORIGIN ?? "http://localhost:3000",
   AUTH_SECRET: config.AUTH_SECRET,
   TEACHER_PASSWORD_HASH: config.TEACHER_PASSWORD_HASH,
 };

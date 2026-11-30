@@ -23,9 +23,9 @@ Verifikasi: `npm run lint`, `npm run typecheck`, `npm run build`, dan 15 skenari
 - [x] T18 — Autosave/revisi, timer server, transaksi dan submit idempoten dengan bukti.
 - [x] T19 — Layar peserta serta panel guru; koreksi server dan publikasi yang memerlukan koreksi lengkap.
 - [x] T20 — Lima skenario API/browser/PostgreSQL lokal, regresi demo, lint, typecheck dan build.
-- [ ] T21 — Akses admin proyek Supabase tujuan tersedia. `.env.local` mengarah ke `hyegkcsezfiawhudctor`, tetapi koneksi plugin belum memiliki izin proyek itu.
-- [ ] T22 — Proyek Supabase baru, migration/import, konfigurasi privat, dan Edge Function di-deploy serta diverifikasi.
-- [ ] T23 — Deploy Cloudflare Pages `ruang-ujian.pages.dev` dan verifikasi pengumpulan end-to-end di produksi.
+- [x] T21 — Akses admin proyek Supabase tujuan tersedia dan koneksi pooler diverifikasi.
+- [x] T22 — Migrasi, import 40 soal/4 gambar, konfigurasi privat, dan Edge Function di-deploy serta diverifikasi.
+- [x] T23 — Deploy Cloudflare Pages Git-connected `ruang-ujian-git.pages.dev` dan verifikasi health/login/gambar di produksi.
 - [ ] T24 — Roster sebenarnya, pemeriksaan guru, backup/restore, kapasitas peserta dan persetujuan pilot.
 
 Rincian hasil dan gerbang produksi: [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md). D1 tidak digunakan; target database adalah Supabase PostgreSQL sesuai instruksi pengguna.

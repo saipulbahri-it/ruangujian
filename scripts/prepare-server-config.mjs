@@ -12,7 +12,7 @@ const q = (value) => "'" + String(value).replaceAll("'", "''") + "'";
 if (
   !config.AUTH_SECRET ||
   !config.TEACHER_PASSWORD_HASH ||
-  config.APP_ORIGIN !== "https://ruang-ujian.pages.dev"
+  config.APP_ORIGIN !== "https://ruang-ujian-git.pages.dev"
 )
   throw new Error("Konfigurasi produksi belum lengkap atau origin salah.");
 await mkdir(".private/import", { recursive: true });
