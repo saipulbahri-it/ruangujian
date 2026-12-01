@@ -181,7 +181,7 @@ export function LiveStudent() {
   return (
     <div className="min-h-dvh">
       <header className="border-b border-line bg-white">
-        <div className={`mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 sm:px-7 ${attempt ? "py-2" : "py-4"}`}>
+        <div className={`mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 roomy:px-7 ${attempt ? "py-2" : "py-4"}`}>
           <span className="font-brand text-xl font-extrabold text-forest">Ruang Ujian</span>
           <button className="btn btn-secondary" onClick={() => setHelpOpen(true)}>
             Bantuan
@@ -190,7 +190,7 @@ export function LiveStudent() {
       </header>
       <main
         id="konten"
-        className={`@container mx-auto w-full max-w-4xl px-4 sm:px-7 ${attempt ? "py-3 sm:py-6" : "py-7 sm:py-10"}`}
+        className={`@container mx-auto w-full max-w-4xl px-4 roomy:px-7 ${attempt ? "py-3 roomy:py-6" : "py-7 roomy:py-10"}`}
       >
         {loading ? (
           <StudentExamSkeleton />
@@ -980,14 +980,14 @@ function AttemptScreen({
       </section>
       </StudentSupportDialog>}
       <div className="mb-2">
-        <p className="break-words text-xs text-muted sm:text-sm">
+        <p className="break-words text-xs text-muted roomy:text-sm">
           {initial.name} · {initial.code} · {initial.classroom}
         </p>
-        <h1 className="mt-1 text-base font-bold leading-snug sm:text-2xl">
+        <h1 className="mt-1 text-base font-bold leading-snug roomy:text-2xl">
           {initial.title}
         </h1>
       </div>
-      <div className="sticky top-[var(--safe-top)] z-20 @max-[17rem]:static -mx-4 mb-3 border-b border-line bg-paper px-4 py-2 sm:-mx-7 sm:px-7">
+      <div className="sticky top-[var(--safe-top)] z-20 @max-[17rem]:static -mx-4 mb-3 border-b border-line bg-paper px-4 py-2 roomy:-mx-7 roomy:px-7">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <div className="min-w-0">
             <p className="text-xs text-muted">
@@ -1100,10 +1100,10 @@ function AttemptScreen({
         </section>
       )}
       <section
-        className="panel scroll-mt-[calc(var(--safe-top)+6rem)] p-4 sm:p-8"
+        className="panel scroll-mt-[calc(var(--safe-top)+6rem)] p-4 roomy:p-8"
         aria-labelledby="live-question-title"
       >
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 roomy:mb-5">
           <p className="text-sm font-semibold text-leaf">
             Soal {q.number} dari {initial.questions.length}
           </p>
@@ -1145,7 +1145,7 @@ function AttemptScreen({
         {q.type === "Pilihan ganda" ? (
           <fieldset
             disabled={updateLocked || confirm || expired || !!conflict}
-            className="mt-4 space-y-3 sm:mt-6"
+            className="mt-4 space-y-3 roomy:mt-6"
           >
             <legend className="sr-only">Pilih jawaban soal {q.number}</legend>
             {q.options.map((o, i) => (
@@ -1214,7 +1214,7 @@ function AttemptScreen({
       </section>
       <nav
         aria-label="Navigasi pengerjaan"
-        className="sticky bottom-0 z-10 -mx-4 mt-4 border-t border-line bg-paper px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:-mx-7 sm:px-7 @max-[17rem]:static [@media(max-height:480px)]:static"
+        className="sticky bottom-0 z-10 -mx-4 mt-4 border-t border-line bg-paper px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] roomy:-mx-7 roomy:px-7 @max-[17rem]:static [@media(max-height:480px)]:static"
       >
         <p role="status" aria-label="Penyimpanan jawaban" className="mb-2 text-center text-xs text-muted">
           {busy

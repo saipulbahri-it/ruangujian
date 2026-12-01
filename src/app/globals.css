@@ -3,6 +3,9 @@
 @import "tw-animate-css";
 @import "./shadcn.css";
 
+/* Jarak lega hanya untuk layar yang lebar sekaligus cukup tinggi; HP lanskap tetap rapat. */
+@custom-variant roomy (@media (min-width: 40rem) and (min-height: 481px));
+
 @theme {
   --color-forest: #174538;
   --color-leaf: #367d66;

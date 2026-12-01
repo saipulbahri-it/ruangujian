@@ -69,7 +69,7 @@ export function AuthShell({
       >
         Langsung ke form masuk
       </a>
-      <header className={`mx-auto flex w-full max-w-7xl justify-end px-5 sm:px-8 sm:py-4 lg:py-5 ${compact ? "py-1.5" : "py-4"}`}>
+      <header className={`mx-auto flex w-full max-w-7xl justify-end px-5 sm:px-8 roomy:py-4 lg:py-5 ${compact ? "py-1.5" : "py-4"}`}>
         <Button
           type="button"
           variant="secondary"
@@ -85,22 +85,22 @@ export function AuthShell({
           Bantuan
         </Button>
       </header>
-      <main className={`relative mx-auto grid w-full max-w-[1180px] flex-1 content-center items-center px-4 pb-8 pt-1 sm:gap-6 sm:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-12 lg:pb-10 lg:pt-0 ${compact ? "gap-3" : "gap-6"}`}>
+      <main className={`relative mx-auto grid w-full max-w-[1180px] flex-1 content-center items-center px-4 pb-8 pt-1 roomy:gap-6 sm:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-12 lg:pb-10 lg:pt-0 ${compact ? "gap-3" : "gap-6"}`}>
         <section
           className="min-w-0 text-center text-white"
           aria-labelledby="auth-identity-title"
         >
           <h1
             id="auth-identity-title"
-            className={`font-brand font-extrabold leading-tight tracking-[-0.035em] sm:text-5xl lg:text-[4.25rem] ${compact ? "text-2xl" : "text-4xl"}`}
+            className={`font-brand font-extrabold leading-tight tracking-[-0.035em] lg:text-[4.25rem] ${compact ? "text-2xl roomy:text-5xl" : "text-4xl sm:text-5xl"}`}
           >
             <span className="text-white">Ruang</span>{" "}
             <span className="text-lime">Ujian</span>
           </h1>
-          <p className={`text-sm font-bold leading-snug sm:mt-3 sm:text-base sm:leading-relaxed lg:mt-5 lg:text-xl ${compact ? "" : "mt-3"}`}>
+          <p className={`text-sm font-bold leading-snug lg:mt-5 lg:text-xl ${compact ? "roomy:mt-3 roomy:text-base roomy:leading-relaxed" : "mt-3 sm:text-base sm:leading-relaxed"}`}>
             Ibu Nadia Karlina, S.Pd., Gr.
           </p>
-          <p className={`text-sm leading-snug sm:mt-1 sm:text-base sm:leading-relaxed lg:mt-2 ${compact ? "max-sm:text-xs" : "mt-1"}`}>
+          <p className={`text-sm leading-snug lg:mt-2 ${compact ? "max-sm:text-xs roomy:mt-1 roomy:text-base roomy:leading-relaxed" : "mt-1 sm:text-base sm:leading-relaxed"}`}>
             Kelas IV-A · SDN 53 Banda Aceh
           </p>
           <Image

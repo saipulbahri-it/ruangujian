@@ -122,7 +122,7 @@ export function JoinExam() {
         id="join-form"
         tabIndex={-1}
         aria-labelledby="join-title"
-        className="join-card gap-0 mx-auto w-full max-w-[460px] rounded-3xl bg-white px-5 py-4 text-[#19362c] sm:px-9 sm:py-9 lg:my-4"
+        className="join-card gap-0 mx-auto w-full max-w-[460px] rounded-3xl bg-white px-5 py-4 text-[#19362c] roomy:px-9 roomy:py-9 lg:my-4"
       >
         <div className="text-center">
           <h2
@@ -133,7 +133,7 @@ export function JoinExam() {
           </h2>
           <p
             id="join-description"
-            className="mx-auto mt-1 max-w-xs text-sm leading-relaxed text-[#56665e] sm:mt-3 max-sm:[@media(max-height:700px)]:sr-only"
+            className="mx-auto mt-1 max-w-xs text-sm leading-relaxed text-[#56665e] roomy:mt-3 max-sm:[@media(max-height:700px)]:sr-only"
           >
             Isi sesuai kartu yang diberikan gurumu.
           </p>
@@ -142,16 +142,16 @@ export function JoinExam() {
           onSubmit={join}
           aria-describedby="join-description"
           aria-busy={busy}
-          className="mt-3 sm:mt-7"
+          className="mt-3 roomy:mt-7"
           onChange={() => {
             if (error) setError("");
           }}
         >
-          <fieldset disabled={busy} className="space-y-2.5 sm:space-y-4">
+          <fieldset disabled={busy} className="space-y-2.5 roomy:space-y-4">
             <legend className="sr-only">Akses peserta ujian</legend>
             <div>
               <Label
-                className="mb-1 block text-sm font-semibold sm:mb-2"
+                className="mb-1 block text-sm font-semibold roomy:mb-2"
                 htmlFor="session-code"
               >
                 Kode ujian
@@ -162,7 +162,7 @@ export function JoinExam() {
             </div>
             <div>
               <Label
-                className="mb-1 block text-sm font-semibold sm:mb-2"
+                className="mb-1 block text-sm font-semibold roomy:mb-2"
                 htmlFor="participant-code"
               >
                 Nomor kamu
@@ -186,7 +186,7 @@ export function JoinExam() {
             </div>
             <div>
               <Label
-                className="mb-1 block text-sm font-semibold sm:mb-2"
+                className="mb-1 block text-sm font-semibold roomy:mb-2"
                 htmlFor="participant-pin"
               >
                 PIN dari guru
@@ -236,7 +236,7 @@ export function JoinExam() {
           <Button
             type="submit"
             disabled={busy}
-            className="mt-4 sm:mt-6 flex min-h-12 w-full items-center justify-center rounded-full bg-forest px-5 py-3 text-sm font-bold text-white hover:bg-leaf active:bg-forest disabled:bg-line disabled:text-muted disabled:opacity-100"
+            className="mt-4 roomy:mt-6 flex min-h-12 w-full items-center justify-center rounded-full bg-forest px-5 py-3 text-sm font-bold text-white hover:bg-leaf active:bg-forest disabled:bg-line disabled:text-muted disabled:opacity-100"
           >
             {busy ? "Sebentar, ya…" : "Masuk ujian"}
           </Button>
