@@ -412,7 +412,7 @@ test("halaman koreksi memulihkan konflik, melindungi draft, mengekspor hasil dan
   );
   const summarySheet = detailedWb.getWorksheet("Rekap nilai")!;
   expect(summarySheet.getCell("J1").value).toBe("01");
-  expect(summarySheet.getCell("J2").value).toBe("B. 3");
+  expect(summarySheet.getCell("J2").value).toBe("B");
   expect(summarySheet.getCell("L1").value).toBe("03");
   expect(summarySheet.getCell("L2").value).toBe("Jawaban contoh kedua");
   const answerSheet = detailedWb.getWorksheet("Jawaban per soal")!;
