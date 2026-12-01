@@ -1,4 +1,5 @@
 import type { MasterStudent, SessionReport, ResultRow } from "./teacher-types";
+import type { LiveQuestion } from "./live-types";
 
 function validateZip(buffer: ArrayBuffer) {
   const view = new DataView(buffer);
@@ -156,8 +157,25 @@ export async function buildResultsWorkbook(report: SessionReport) {
   const { default: ExcelJS } = await import("exceljs");
   const wb = new ExcelJS.Workbook();
   wb.creator = "Ruang Ujian";
+  addResultsOverview(wb, report);
+  const meta = wb.addWorksheet("Informasi");
+  meta.addRows([
+    ["Ruang Ujian", report.session.title],
+    ["Kelas", report.session.classroom],
+    ["Kode sesi", report.session.code],
+    ["Publikasi", report.session.published ? "Sudah terbit" : "Belum terbit"],
+    ["Catatan", "Nilai kosong berarti belum tersedia; nol adalah nilai sah."],
+  ]);
+  meta.columns = [{ width: 20 }, { width: 80 }];
+  return new Uint8Array(await wb.xlsx.writeBuffer());
+}
+function addResultsOverview(
+  wb: import("exceljs").Workbook,
+  report: SessionReport,
+  includeQuestionAnswers = false,
+) {
   const sheet = wb.addWorksheet("Rekap nilai");
-  sheet.columns = [
+  const summaryColumns = [
     { header: "Nomor", key: "code", width: 12 },
     { header: "Nama", key: "name", width: 32 },
     { header: "Status", key: "status", width: 24 },
@@ -168,6 +186,31 @@ export async function buildResultsWorkbook(report: SessionReport) {
     { header: "Belum dinilai", key: "pending", width: 16 },
     { header: "Percobaan ke", key: "run", width: 16 },
   ];
+  const questionColumns = includeQuestionAnswers
+    ? report.questions.map((question, index) => {
+        const header = String(question.number).padStart(2, "0");
+      const longestAnswer = report.results.reduce((max, student) => {
+        const answer = formatQuestionColumnAnswer(
+          question,
+          student.answers[question.id],
+        );
+        return answer
+          .split(/\r?\n/)
+          .reduce((lineMax, line) => Math.max(lineMax, line.length), max);
+      }, header.length);
+        const width =
+          question.type === "Pilihan ganda"
+            ? 8
+          : Math.min(42, Math.max(12, longestAnswer + 2));
+        return {
+          header,
+          key: `question${index}`,
+          width,
+          style: { alignment: { vertical: "top" as const, wrapText: true } },
+        };
+      })
+    : [];
+  sheet.columns = [...summaryColumns, ...questionColumns];
   for (const r of report.results)
     sheet.addRow({
       code: r.code,
@@ -183,6 +226,14 @@ export async function buildResultsWorkbook(report: SessionReport) {
       value: r.value,
       pending: r.pending,
       run: report.session.run_no,
+      ...(includeQuestionAnswers
+        ? Object.fromEntries(
+            report.questions.map((question, index) => [
+              `question${index}`,
+              formatQuestionColumnAnswer(question, r.answers[question.id]),
+            ]),
+          )
+        : {}),
     });
   sheet.getColumn("code").numFmt = "@";
   sheet.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
@@ -191,17 +242,134 @@ export async function buildResultsWorkbook(report: SessionReport) {
     pattern: "solid",
     fgColor: { argb: "FF174538" },
   };
-  sheet.views = [{ state: "frozen", ySplit: 1 }];
-  sheet.autoFilter = { from: "A1", to: "I" + (sheet.rowCount || 1) };
-  const meta = wb.addWorksheet("Informasi");
-  meta.addRows([
-    ["Ruang Ujian", report.session.title],
-    ["Kelas", report.session.classroom],
-    ["Kode sesi", report.session.code],
-    ["Publikasi", report.session.published ? "Sudah terbit" : "Belum terbit"],
-    ["Catatan", "Nilai kosong berarti belum tersedia; nol adalah nilai sah."],
-  ]);
-  meta.columns = [{ width: 20 }, { width: 80 }];
+  sheet.views = [
+    {
+      state: "frozen",
+      ySplit: 1,
+      ...(includeQuestionAnswers ? { xSplit: summaryColumns.length } : {}),
+    },
+  ];
+  sheet.autoFilter = {
+    from: "A1",
+    to: sheet.getCell(sheet.rowCount || 1, sheet.columnCount).address,
+  };
+}
+export function formatQuestionAnswer(question: LiveQuestion, answer?: string) {
+  if (!answer?.trim()) return "Kosong";
+  if (question.type !== "Pilihan ganda") return answer;
+  const index = Number(answer);
+  if (!Number.isInteger(index) || index < 0 || index >= question.options.length)
+    return answer;
+  return `${String.fromCharCode(65 + index)}. ${question.options[index]}`;
+}
+function formatQuestionColumnAnswer(
+  question: LiveQuestion,
+  answer?: string,
+) {
+  if (question.type !== "Pilihan ganda")
+    return formatQuestionAnswer(question, answer);
+  if (!answer?.trim()) return "Kosong";
+  const index = Number(answer);
+  if (!Number.isInteger(index) || index < 0 || index >= question.options.length)
+    return answer;
+  return String.fromCharCode(65 + index);
+}
+function questionKey(report: SessionReport, question: LiveQuestion) {
+  const key = report.answerKey[question.id];
+  if (question.type !== "Pilihan ganda" || key?.correctIndex === undefined)
+    return key?.rubric ?? "";
+  const answer = question.options[key.correctIndex];
+  return `${String.fromCharCode(65 + key.correctIndex)}${answer ? `. ${answer}` : ""}`;
+}
+export function getQuestionScore(
+  report: SessionReport,
+  student: ResultRow,
+  question: LiveQuestion,
+) {
+  if (student.submitted_at === null) return null;
+  if (question.type !== "Pilihan ganda")
+    return student.manual[question.id]?.score ?? null;
+  const answer = student.answers[question.id];
+  if (!answer?.trim()) return 0;
+  return answer === String(report.answerKey[question.id]?.correctIndex)
+    ? question.maxScore
+    : 0;
+}
+export async function buildDetailedResultsWorkbook(report: SessionReport) {
+  const { default: ExcelJS } = await import("exceljs");
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Ruang Ujian";
+  addResultsOverview(wb, report, true);
+  const details = wb.addWorksheet("Jawaban per soal");
+  details.columns = [
+    { header: "Nomor", key: "code", width: 12 },
+    { header: "Nama", key: "name", width: 30 },
+    { header: "Status peserta", key: "status", width: 24 },
+    { header: "No. Soal", key: "questionNumber", width: 12 },
+    { header: "Jenis soal", key: "type", width: 18 },
+    {
+      header: "Pertanyaan",
+      key: "prompt",
+      width: 48,
+      style: { alignment: { vertical: "top", wrapText: true } },
+    },
+    {
+      header: "Jawaban siswa",
+      key: "answer",
+      width: 48,
+      style: { alignment: { vertical: "top", wrapText: true } },
+    },
+    {
+      header: "Kunci / rubrik",
+      key: "key",
+      width: 40,
+      style: { alignment: { vertical: "top", wrapText: true } },
+    },
+    { header: "Skor soal", key: "score", width: 14 },
+    { header: "Skor maksimum", key: "maximum", width: 16 },
+    {
+      header: "Catatan guru",
+      key: "note",
+      width: 40,
+      style: { alignment: { vertical: "top", wrapText: true } },
+    },
+    { header: "Percobaan ke", key: "run", width: 14 },
+  ];
+  for (const student of report.results)
+    for (const question of report.questions)
+      details.addRow({
+        code: student.code,
+        name: student.name,
+        status: !student.submitted_at
+          ? "Belum mengumpulkan"
+          : student.pending
+            ? "Koreksi belum lengkap"
+            : "Koreksi lengkap",
+        questionNumber: question.number,
+        type: question.type,
+        prompt: question.prompt,
+        answer: formatQuestionAnswer(
+          question,
+          student.answers[question.id],
+        ),
+        key: questionKey(report, question),
+        score: getQuestionScore(report, student, question),
+        maximum: question.maxScore,
+        note: student.manual[question.id]?.note ?? "",
+        run: report.session.run_no,
+      });
+  details.getColumn("code").numFmt = "@";
+  details.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
+  details.getRow(1).fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FF174538" },
+  };
+  details.views = [{ state: "frozen", ySplit: 1 }];
+  details.autoFilter = {
+    from: "A1",
+    to: "L" + (details.rowCount || 1),
+  };
   return new Uint8Array(await wb.xlsx.writeBuffer());
 }
 export async function buildStudentPdf(
