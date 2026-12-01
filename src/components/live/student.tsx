@@ -181,7 +181,7 @@ export function LiveStudent() {
   return (
     <div className="min-h-dvh">
       <header className="border-b border-line bg-white">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-7">
+        <div className={`mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 sm:px-7 ${attempt ? "py-2" : "py-4"}`}>
           <span className="font-brand text-xl font-extrabold text-forest">Ruang Ujian</span>
           <button className="btn btn-secondary" onClick={() => setHelpOpen(true)}>
             Bantuan
@@ -190,7 +190,7 @@ export function LiveStudent() {
       </header>
       <main
         id="konten"
-        className="mx-auto max-w-4xl px-4 py-7 sm:px-7 sm:py-10"
+        className={`@container mx-auto w-full max-w-4xl px-4 sm:px-7 ${attempt ? "py-3 sm:py-6" : "py-7 sm:py-10"}`}
       >
         {loading ? (
           <StudentExamSkeleton />
@@ -254,7 +254,7 @@ export function LiveStudent() {
             </ul>
             {error && <Notice>Belum bisa mulai. Coba lagi atau panggil gurumu.</Notice>}
             <button
-              className="btn btn-primary mt-7"
+              className="btn btn-primary mt-7 min-h-12 w-full sm:w-auto"
               disabled={busy || updateLocked || identity.status !== "open"}
               onClick={start}
             >
@@ -278,6 +278,21 @@ export function LiveStudent() {
       )}
       {error && attempt && <p role="alert" className="mx-auto max-w-4xl px-4 pb-5 text-danger">Ada kendala. Panggil guru sebelum menutup halaman ini.</p>}
     </div>
+  );
+}
+
+function ImageViewer({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
+  const [large, setLarge] = useState(false);
+  return (
+    <Modal title="Gambar soal" onClose={onClose}>
+      <button type="button" className="btn btn-secondary mb-3 w-full" aria-pressed={large} onClick={() => setLarge(!large)}>
+        {large ? "Pas dengan layar" : "Perbesar 2 kali"}
+      </button>
+      <div className="max-h-[60dvh] overflow-auto overscroll-contain rounded-lg border border-line" tabIndex={0} role="group" aria-label="Area gambar yang dapat digeser">
+        <Image src={src} unoptimized alt={alt} width={1440} height={960} className={`h-auto ${large ? "w-[200%] max-w-none" : "w-full"}`} />
+      </div>
+      {large && <p className="mt-2 text-sm text-muted">Geser gambar untuk melihat bagian lain.</p>}
+    </Modal>
   );
 }
 
@@ -407,6 +422,7 @@ function AttemptScreen({
       return next < 0 ? Math.max(0, initial.questions.length - 1) : next;
     }),
     [numbers, setNumbers] = useState(false),
+    [zoomed, setZoomed] = useState<{ src: string; alt: string } | null>(null),
     [confirm, setConfirm] = useState(false),
     [remaining, setRemaining] = useState(
       Math.max(0, Math.floor((initial.endsAt - initial.serverNow) / 1000)),
@@ -644,7 +660,13 @@ function AttemptScreen({
       setStatus("Offline · belum terkumpul; draft tetap dapat disimpan/diunduh");
     };
     const focus = () => { if (navigator.onLine) online(); };
+    // Phones do not reliably fire "focus" after a screen lock or app switch.
+    // Skip while a send is in flight: sync() verifies the session itself.
+    const visible = () => {
+      if (document.visibilityState === "visible" && !lock.current) focus();
+    };
     const identityTimer = setInterval(focus, 30_000);
+    document.addEventListener("visibilitychange", visible);
     window.addEventListener("online", online);
     window.addEventListener("offline", offline);
     window.addEventListener("focus", focus);
@@ -654,6 +676,7 @@ function AttemptScreen({
       window.removeEventListener("online", online);
       window.removeEventListener("offline", offline);
       window.removeEventListener("focus", focus);
+      document.removeEventListener("visibilitychange", visible);
     };
   }, [sync, verify]);
   useEffect(() => {
@@ -956,75 +979,71 @@ function AttemptScreen({
           }} />}
       </section>
       </StudentSupportDialog>}
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm text-muted">
-            {initial.name} · {initial.code} · {initial.classroom}
-          </p>
-          <h1 className="mt-2 text-xl font-bold sm:text-2xl">
-            {initial.title}
-          </h1>
-        </div>
-        <div className="rounded-lg border border-control bg-white px-4 py-3">
-          <p className="text-xs text-muted">Sisa waktu ujian</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums">
-            {String(Math.floor(remaining / 60)).padStart(2, "0")}:
-            {String(remaining % 60).padStart(2, "0")}
-          </p>
-        </div>
-      </div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm">
-          {count} dari {initial.questions.length} soal dijawab
+      <div className="mb-2">
+        <p className="break-words text-xs text-muted sm:text-sm">
+          {initial.name} · {initial.code} · {initial.classroom}
         </p>
-        <div className="flex flex-wrap gap-2">
-        <button
-          className="btn btn-secondary"
-          aria-expanded={numbers}
-          aria-controls="live-numbers"
-          onClick={() => setNumbers(!numbers)}
-        >
-          Nomor soal
-        </button>
-        <button className="btn btn-secondary" disabled={busy} onClick={() => setConfirm(true)}>
-          Periksa jawaban
-        </button>
-        </div>
+        <h1 className="mt-1 text-base font-bold leading-snug sm:text-2xl">
+          {initial.title}
+        </h1>
       </div>
-      <progress
-        className="mb-6 h-2 w-full"
-        max={initial.questions.length}
-        value={count}
-        aria-label="Progres jawaban"
-      />
-      {numbers && (
-        <nav
-          id="live-numbers"
-          aria-label="Nomor soal"
-          className="panel mb-5 p-4"
-        >
-          <div className="flex flex-wrap gap-2">
-            {initial.questions.map((item, i) => (
-              <button
-                key={item.id}
-                className={`btn min-w-11 border px-3 ${i === index ? "border-forest bg-forest text-white" : "border-control bg-white text-forest hover:bg-paper"}`}
-                aria-current={i === index ? "step" : undefined}
-                aria-label={`Soal ${i + 1}, ${draft.answers[item.id]?.trim() ? "dijawab" : "kosong"}${draft.flagged.includes(item.id) ? ", ragu-ragu" : ""}`}
-                onClick={() => moveToQuestion(i)}
-              >
-                {i + 1}
-                {draft.flagged.includes(item.id) ? (
-                  <Icon name="flag" className="h-3 w-3" />
-                ) : draft.answers[item.id]?.trim() ? (
-                  <Icon name="check" className="h-3 w-3" />
-                ) : null}
-              </button>
-            ))}
+      <div className="sticky top-[var(--safe-top)] z-20 @max-[17rem]:static -mx-4 mb-3 border-b border-line bg-paper px-4 py-2 sm:-mx-7 sm:px-7">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="min-w-0">
+            <p className="text-xs text-muted">
+              {remaining <= 300 ? "Waktu hampir habis" : "Sisa waktu ujian"}
+            </p>
+            <p
+              className={`text-xl font-bold leading-tight tabular-nums ${remaining <= 300 ? "text-danger" : ""}`}
+            >
+              {String(Math.floor(remaining / 60)).padStart(2, "0")}:
+              {String(remaining % 60).padStart(2, "0")}
+            </p>
           </div>
-          <p className="mt-3 text-xs text-muted">
-            Centang: dijawab. Bendera: ragu-ragu.
+          <p className="text-center text-xs text-muted">
+            {count} dari {initial.questions.length} soal dijawab
           </p>
-        </nav>
+          <button
+            className="btn btn-secondary shrink-0 px-3"
+            aria-haspopup="dialog"
+            onClick={() => setNumbers(true)}
+          >
+            Nomor soal
+          </button>
+        </div>
+        <progress
+          className="mt-2 block h-1.5 w-full"
+          max={initial.questions.length}
+          value={count}
+          aria-label="Progres jawaban"
+        />
+      </div>
+      {numbers && (
+        <Modal title="Pilih nomor soal" onClose={() => setNumbers(false)}>
+          <nav id="live-numbers" aria-label="Nomor soal">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2">
+              {initial.questions.map((item, i) => (
+                <button
+                  key={item.id}
+                  className={`btn min-h-12 min-w-11 gap-1 border px-1 ${i === index ? "border-forest bg-forest text-white" : draft.answers[item.id]?.trim() ? "border-forest bg-accent text-forest" : "border-control bg-white text-forest hover:bg-paper"}`}
+                  aria-current={i === index ? "step" : undefined}
+                  aria-label={`Soal ${i + 1}, ${draft.answers[item.id]?.trim() ? "dijawab" : "kosong"}${draft.flagged.includes(item.id) ? ", ragu-ragu" : ""}`}
+                  onClick={() => moveToQuestion(i)}
+                >
+                  {i + 1}
+                  {draft.flagged.includes(item.id) ? (
+                    <Icon name="flag" className="h-3 w-3" />
+                  ) : draft.answers[item.id]?.trim() ? (
+                    <Icon name="check" className="h-3 w-3" />
+                  ) : null}
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 text-xs text-muted">
+              Centang: dijawab. Bendera: belum yakin.
+            </p>
+          </nav>
+        </Modal>
       )}
       {expired && (
         <Notice>
@@ -1081,10 +1100,10 @@ function AttemptScreen({
         </section>
       )}
       <section
-        className="panel p-5 sm:p-8"
+        className="panel scroll-mt-[calc(var(--safe-top)+6rem)] p-4 sm:p-8"
         aria-labelledby="live-question-title"
       >
-        <div className="mb-5 flex flex-wrap justify-between gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 sm:mb-5">
           <p className="text-sm font-semibold text-leaf">
             Soal {q.number} dari {initial.questions.length}
           </p>
@@ -1098,7 +1117,7 @@ function AttemptScreen({
           {q.prompt}
         </h2>
         {q.media.map((m) => (
-          <figure key={m.id} className="my-5">
+          <figure key={m.id} className="my-4">
             <Image
               src={offlineSources[studentMediaUrl(m.id)] ?? studentMediaUrl(m.id)}
               unoptimized
@@ -1107,18 +1126,32 @@ function AttemptScreen({
               height={480}
               className="h-auto max-h-96 w-auto max-w-full rounded-lg"
             />
+            <button
+              type="button"
+              className="btn btn-secondary mt-2"
+              aria-haspopup="dialog"
+              onClick={() =>
+                setZoomed({
+                  src: offlineSources[studentMediaUrl(m.id)] ?? studentMediaUrl(m.id),
+                  alt: m.alt,
+                })
+              }
+            >
+              <Icon name="search" />
+              Perbesar gambar
+            </button>
           </figure>
         ))}
         {q.type === "Pilihan ganda" ? (
           <fieldset
             disabled={updateLocked || confirm || expired || !!conflict}
-            className="mt-6 space-y-3"
+            className="mt-4 space-y-3 sm:mt-6"
           >
             <legend className="sr-only">Pilih jawaban soal {q.number}</legend>
             {q.options.map((o, i) => (
               <label
                 key={`${q.id}-${i}`}
-                className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-lg border p-4 ${draft.answers[q.id] === String(i) ? "border-forest bg-paper" : "border-control hover:bg-paper"}`}
+                className={`flex min-h-14 touch-manipulation scroll-my-32 cursor-pointer items-start gap-3 rounded-lg border p-4 ${draft.answers[q.id] === String(i) ? "border-forest bg-accent font-semibold ring-2 ring-inset ring-forest" : "border-control hover:bg-paper"}`}
               >
                 <input
                   type="radio"
@@ -1144,8 +1177,12 @@ function AttemptScreen({
             <textarea
               id="live-written-answer"
               maxLength={5000}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="sentences"
+              spellCheck={false}
               disabled={updateLocked || confirm || expired || !!conflict}
-              className={`field ${q.type === "Uraian" ? "min-h-40" : "min-h-24"}`}
+              className={`field scroll-my-32 ${q.type === "Uraian" ? "min-h-40" : "min-h-24"}`}
               value={draft.answers[q.id] ?? ""}
               onChange={(e) =>
                 edit(
@@ -1157,7 +1194,7 @@ function AttemptScreen({
             />
           </div>
         )}
-        <label className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+        <label className="mt-4 flex min-h-12 touch-manipulation scroll-my-32 cursor-pointer items-center gap-3 rounded-lg border border-dashed border-control px-4 text-sm">
           <input
             type="checkbox"
             className="h-5 w-5 accent-forest"
@@ -1175,8 +1212,11 @@ function AttemptScreen({
           Aku belum yakin
         </label>
       </section>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <p role="status" aria-label="Penyimpanan jawaban" className="text-xs text-muted">
+      <nav
+        aria-label="Navigasi pengerjaan"
+        className="sticky bottom-0 z-10 -mx-4 mt-4 border-t border-line bg-paper px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:-mx-7 sm:px-7 @max-[17rem]:static [@media(max-height:480px)]:static"
+      >
+        <p role="status" aria-label="Penyimpanan jawaban" className="mb-2 text-center text-xs text-muted">
           {busy
             ? "Sedang menyimpan jawaban…"
             : !verified || failure
@@ -1187,36 +1227,53 @@ function AttemptScreen({
                   ? "Jawaban tersimpan"
                   : "Menyimpan jawaban…"}
         </p>
-      </div>
-      <nav
-        aria-label="Navigasi pengerjaan"
-        className="sticky bottom-0 z-10 mt-4 flex flex-wrap justify-between gap-3 border-t border-line bg-paper py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-      >
-        <button
-          className="btn btn-secondary"
-          disabled={index === 0}
-          onClick={() => moveToQuestion(index - 1)}
-        >
-          Kembali
-        </button>
         <div className="flex flex-wrap gap-2">
-          {index < initial.questions.length - 1 && (
+          <button
+            className="btn btn-secondary min-h-12 flex-[1_1_88px] px-2"
+            disabled={index === 0}
+            onClick={() => moveToQuestion(index - 1)}
+          >
+            Kembali
+          </button>
+          {index < initial.questions.length - 1 ? (
+            <>
+              {/* Once time is up, sending replaces the optional review button. */}
+              {expired ? (
+                <button
+                  className="btn btn-primary min-h-12 flex-[1_1_88px] px-2 text-center leading-tight"
+                  disabled={busy}
+                  onClick={() => setConfirm(true)}
+                >
+                  Kirim jawaban
+                </button>
+              ) : (
+                <button
+                  className="btn btn-secondary min-h-12 flex-[1_1_88px] px-2 text-center leading-tight"
+                  disabled={busy}
+                  onClick={() => setConfirm(true)}
+                >
+                  Periksa jawaban
+                </button>
+              )}
+              <button
+                className="btn btn-primary min-h-12 flex-[1_1_88px] px-2"
+                onClick={() => moveToQuestion(index + 1)}
+              >
+                Lanjut
+              </button>
+            </>
+          ) : (
             <button
-              className="btn btn-primary"
-              onClick={() => moveToQuestion(index + 1)}
+              className="btn btn-primary min-h-12 flex-[2_1_88px]"
+              disabled={busy || (!!conflict && !expired)}
+              onClick={() => setConfirm(true)}
             >
-              Lanjut
+              Kirim jawaban
             </button>
           )}
-          {(index === initial.questions.length - 1 || expired) && <button
-            className="btn btn-primary"
-            disabled={busy || (!!conflict && !expired)}
-            onClick={() => setConfirm(true)}
-          >
-            Kirim jawaban
-          </button>}
         </div>
       </nav>
+      {zoomed && <ImageViewer {...zoomed} onClose={() => setZoomed(null)} />}
       {confirm && (
         <Modal
           title={

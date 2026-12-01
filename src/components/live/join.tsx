@@ -6,10 +6,19 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { AuthShell, PasswordVisibilityIcon } from "./auth-shell";
 import { liveApi, LiveApiError } from "@/lib/live-api";
 import { sessionCodeFromSearch } from "@/lib/exam-link";
+
+// The phone keyboard's "next" key would otherwise submit a half-filled form.
+function focusOnEnter(nextId: string) {
+  return (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    document.getElementById(nextId)?.focus();
+  };
+}
 
 function SessionCodeInput({ error, code = "" }: { error: boolean; code?: string }) {
   return (
@@ -24,6 +33,8 @@ function SessionCodeInput({ error, code = "" }: { error: boolean; code?: string 
         autoCorrect="off"
         spellCheck={false}
         autoComplete="off"
+        enterKeyHint="next"
+        onKeyDown={focusOnEnter("participant-code")}
         className="min-h-12 rounded-xl border-control bg-white px-4 py-3 text-ink placeholder:text-muted disabled:bg-paper disabled:text-muted uppercase"
         placeholder="Kode dari guru"
         aria-describedby={[error ? "join-error" : "", code ? "qr-session-help" : ""].filter(Boolean).join(" ") || undefined}
@@ -79,6 +90,7 @@ export function JoinExam() {
 
   return (
     <AuthShell
+      compact
       helpTitle="Bantuan masuk ujian"
       helpContent={
         <>
@@ -110,7 +122,7 @@ export function JoinExam() {
         id="join-form"
         tabIndex={-1}
         aria-labelledby="join-title"
-        className="join-card gap-0 mx-auto w-full max-w-[460px] rounded-3xl bg-white px-6 py-7 text-[#19362c] sm:px-9 sm:py-9 lg:my-4"
+        className="join-card gap-0 mx-auto w-full max-w-[460px] rounded-3xl bg-white px-5 py-4 text-[#19362c] sm:px-9 sm:py-9 lg:my-4"
       >
         <div className="text-center">
           <h2
@@ -121,7 +133,7 @@ export function JoinExam() {
           </h2>
           <p
             id="join-description"
-            className="mx-auto mt-3 max-w-xs text-sm leading-relaxed text-[#56665e]"
+            className="mx-auto mt-1 max-w-xs text-sm leading-relaxed text-[#56665e] sm:mt-3 max-sm:[@media(max-height:700px)]:sr-only"
           >
             Isi sesuai kartu yang diberikan gurumu.
           </p>
@@ -130,16 +142,16 @@ export function JoinExam() {
           onSubmit={join}
           aria-describedby="join-description"
           aria-busy={busy}
-          className="mt-7"
+          className="mt-3 sm:mt-7"
           onChange={() => {
             if (error) setError("");
           }}
         >
-          <fieldset disabled={busy} className="space-y-4">
+          <fieldset disabled={busy} className="space-y-2.5 sm:space-y-4">
             <legend className="sr-only">Akses peserta ujian</legend>
             <div>
               <Label
-                className="mb-2 block text-sm font-semibold"
+                className="mb-1 block text-sm font-semibold sm:mb-2"
                 htmlFor="session-code"
               >
                 Kode ujian
@@ -150,7 +162,7 @@ export function JoinExam() {
             </div>
             <div>
               <Label
-                className="mb-2 block text-sm font-semibold"
+                className="mb-1 block text-sm font-semibold sm:mb-2"
                 htmlFor="participant-code"
               >
                 Nomor kamu
@@ -162,8 +174,11 @@ export function JoinExam() {
                 inputMode="numeric"
                 required
                 maxLength={20}
-                autoComplete="username"
+                autoComplete="off"
+                autoCorrect="off"
                 spellCheck={false}
+                enterKeyHint="next"
+                onKeyDown={focusOnEnter("participant-pin")}
                 className="min-h-12 rounded-xl border-control bg-white px-4 py-3 text-ink placeholder:text-muted disabled:bg-paper disabled:text-muted"
                 placeholder="Nomor pada kartu"
                 aria-describedby={error ? "join-error" : undefined}
@@ -171,7 +186,7 @@ export function JoinExam() {
             </div>
             <div>
               <Label
-                className="mb-2 block text-sm font-semibold"
+                className="mb-1 block text-sm font-semibold sm:mb-2"
                 htmlFor="participant-pin"
               >
                 PIN dari guru
@@ -186,7 +201,8 @@ export function JoinExam() {
                   minLength={6}
                   maxLength={6}
                   required
-                  autoComplete="current-password"
+                  autoComplete="off"
+                  enterKeyHint="go"
                   className="min-h-12 rounded-xl border-control bg-white px-4 py-3 text-ink placeholder:text-muted disabled:bg-paper disabled:text-muted pr-14"
                   placeholder="6 angka PIN"
                   aria-describedby={error ? "join-error" : undefined}
@@ -220,7 +236,7 @@ export function JoinExam() {
           <Button
             type="submit"
             disabled={busy}
-            className="mt-6 flex min-h-12 w-full items-center justify-center rounded-full bg-forest px-5 py-3 text-sm font-bold text-white hover:bg-leaf active:bg-forest disabled:bg-line disabled:text-muted disabled:opacity-100"
+            className="mt-4 sm:mt-6 flex min-h-12 w-full items-center justify-center rounded-full bg-forest px-5 py-3 text-sm font-bold text-white hover:bg-leaf active:bg-forest disabled:bg-line disabled:text-muted disabled:opacity-100"
           >
             {busy ? "Sebentar, ya…" : "Masuk ujian"}
           </Button>

@@ -29,10 +29,13 @@ export function AuthShell({
   children,
   helpTitle,
   helpContent,
+  compact = false,
 }: {
   children: ReactNode;
   helpTitle: string;
   helpContent: ReactNode;
+  /** Shortens the phone layout so a longer form stays near the first screen. */
+  compact?: boolean;
 }) {
   const [helpOpen, setHelpOpen] = useState(false);
   return (
@@ -66,7 +69,7 @@ export function AuthShell({
       >
         Langsung ke form masuk
       </a>
-      <header className="mx-auto flex w-full max-w-7xl justify-end px-5 py-4 sm:px-8 lg:py-5">
+      <header className={`mx-auto flex w-full max-w-7xl justify-end px-5 sm:px-8 sm:py-4 lg:py-5 ${compact ? "py-1.5" : "py-4"}`}>
         <Button
           type="button"
           variant="secondary"
@@ -82,22 +85,22 @@ export function AuthShell({
           Bantuan
         </Button>
       </header>
-      <main className="relative mx-auto grid w-full max-w-[1180px] flex-1 content-center items-center gap-6 px-4 pb-8 pt-1 sm:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-12 lg:pb-10 lg:pt-0">
+      <main className={`relative mx-auto grid w-full max-w-[1180px] flex-1 content-center items-center px-4 pb-8 pt-1 sm:gap-6 sm:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-12 lg:pb-10 lg:pt-0 ${compact ? "gap-3" : "gap-6"}`}>
         <section
           className="min-w-0 text-center text-white"
           aria-labelledby="auth-identity-title"
         >
           <h1
             id="auth-identity-title"
-            className="font-brand text-4xl font-extrabold leading-tight tracking-[-0.035em] sm:text-5xl lg:text-[4.25rem]"
+            className={`font-brand font-extrabold leading-tight tracking-[-0.035em] sm:text-5xl lg:text-[4.25rem] ${compact ? "text-2xl" : "text-4xl"}`}
           >
             <span className="text-white">Ruang</span>{" "}
             <span className="text-lime">Ujian</span>
           </h1>
-          <p className="mt-3 text-sm font-bold leading-relaxed sm:text-base lg:mt-5 lg:text-xl">
+          <p className={`text-sm font-bold leading-snug sm:mt-3 sm:text-base sm:leading-relaxed lg:mt-5 lg:text-xl ${compact ? "" : "mt-3"}`}>
             Ibu Nadia Karlina, S.Pd., Gr.
           </p>
-          <p className="mt-1 text-sm leading-relaxed sm:text-base lg:mt-2">
+          <p className={`text-sm leading-snug sm:mt-1 sm:text-base sm:leading-relaxed lg:mt-2 ${compact ? "max-sm:text-xs" : "mt-1"}`}>
             Kelas IV-A · SDN 53 Banda Aceh
           </p>
           <Image
