@@ -29,13 +29,13 @@ export function TeacherModuleShell({
       <main
         id="module-content"
         tabIndex={-1}
-        className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-8"
+        className="mx-auto max-w-7xl space-y-4 px-4 py-4 sm:px-6 sm:py-5"
       >
         <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
             {title}
           </h1>
-          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted">
+          <p className="mt-1 max-w-3xl text-sm leading-relaxed text-muted">
             {description}
           </p>
         </div>

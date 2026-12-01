@@ -956,16 +956,16 @@ function AttemptScreen({
           }} />}
       </section>
       </StudentSupportDialog>}
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-sm text-muted">
             {initial.name} · {initial.code} · {initial.classroom}
           </p>
-          <h1 className="mt-2 text-xl font-bold sm:text-2xl">
+          <h1 className="mt-1 text-xl font-bold sm:text-2xl">
             {initial.title}
           </h1>
         </div>
-        <div className="rounded-lg border border-control bg-white px-4 py-3">
+        <div className="rounded-lg border border-control bg-white px-3 py-2">
           <p className="text-xs text-muted">Sisa waktu ujian</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums">
             {String(Math.floor(remaining / 60)).padStart(2, "0")}:
@@ -973,7 +973,7 @@ function AttemptScreen({
           </p>
         </div>
       </div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm">
           {count} dari {initial.questions.length} soal dijawab
         </p>
@@ -992,7 +992,7 @@ function AttemptScreen({
         </div>
       </div>
       <progress
-        className="mb-6 h-2 w-full"
+        className="mb-3 h-2 w-full"
         max={initial.questions.length}
         value={count}
         aria-label="Progres jawaban"
@@ -1081,10 +1081,10 @@ function AttemptScreen({
         </section>
       )}
       <section
-        className="panel p-5 sm:p-8"
+        className="panel p-3 sm:p-6"
         aria-labelledby="live-question-title"
       >
-        <div className="mb-5 flex flex-wrap justify-between gap-2">
+        <div className="mb-3 flex flex-wrap justify-between gap-2">
           <p className="text-sm font-semibold text-leaf">
             Soal {q.number} dari {initial.questions.length}
           </p>
@@ -1098,7 +1098,7 @@ function AttemptScreen({
           {q.prompt}
         </h2>
         {q.media.map((m) => (
-          <figure key={m.id} className="my-5">
+          <figure key={m.id} className="my-3">
             <Image
               src={offlineSources[studentMediaUrl(m.id)] ?? studentMediaUrl(m.id)}
               unoptimized
@@ -1112,13 +1112,13 @@ function AttemptScreen({
         {q.type === "Pilihan ganda" ? (
           <fieldset
             disabled={updateLocked || confirm || expired || !!conflict}
-            className="mt-6 space-y-3"
+            className="mt-4 space-y-2"
           >
             <legend className="sr-only">Pilih jawaban soal {q.number}</legend>
             {q.options.map((o, i) => (
               <label
                 key={`${q.id}-${i}`}
-                className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-lg border p-4 ${draft.answers[q.id] === String(i) ? "border-forest bg-paper" : "border-control hover:bg-paper"}`}
+                className={`flex min-h-12 cursor-pointer items-start gap-3 rounded-lg border px-3 py-3 ${draft.answers[q.id] === String(i) ? "border-forest bg-paper" : "border-control hover:bg-paper"}`}
               >
                 <input
                   type="radio"
@@ -1137,7 +1137,7 @@ function AttemptScreen({
             ))}
           </fieldset>
         ) : (
-          <div className="mt-6">
+          <div className="mt-4">
             <label htmlFor="live-written-answer" className="label">
               Jawabanmu
             </label>
@@ -1157,7 +1157,7 @@ function AttemptScreen({
             />
           </div>
         )}
-        <label className="mt-5 flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+        <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 text-sm">
           <input
             type="checkbox"
             className="h-5 w-5 accent-forest"

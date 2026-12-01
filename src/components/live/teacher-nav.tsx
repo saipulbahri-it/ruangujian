@@ -20,7 +20,7 @@ export function TeacherNav() {
       aria-label="Modul guru"
       className="border-y border-border bg-card"
     >
-      <ul className="mx-auto grid max-w-7xl grid-cols-2 gap-2 px-4 py-3 sm:grid-cols-3 sm:px-8 lg:grid-cols-6">
+      <ul className="mx-auto grid max-w-7xl grid-cols-2 gap-1 px-4 py-1.5 sm:grid-cols-3 sm:px-6 lg:grid-cols-6">
         {links.map(({ href, label, icon: NavIcon }) => {
           const active = href === "/guru" ? path === href :
             path === href || path.startsWith(`${href}/`) ||
@@ -29,7 +29,7 @@ export function TeacherNav() {
             <li key={href} className="min-w-0">
               <Link href={route.href(href)} aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex h-full min-h-12 items-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors active:translate-y-px",
+                  "flex h-full min-h-11 items-center gap-2 rounded-lg border px-2.5 py-2 text-sm font-semibold transition-colors active:translate-y-px",
                   active ? "border-primary bg-primary text-primary-foreground" :
                     "border-transparent text-muted-foreground hover:border-border hover:bg-accent hover:text-accent-foreground",
                 )}>
