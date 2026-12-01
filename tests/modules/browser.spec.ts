@@ -376,6 +376,20 @@ test("halaman koreksi memulihkan konflik, melindungi draft, mengekspor hasil dan
   await expect(
     page.getByRole("heading", { name: "Hasil dan laporan", exact: true }),
   ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Pratinjau rekap lengkap", exact: true })
+    .click();
+  const recapPreview = page.getByRole("dialog");
+  await expect(recapPreview).toBeVisible();
+  await expect(recapPreview.getByText("Soal 01", { exact: true })).toBeVisible();
+  await expect(
+    recapPreview.getByRole("heading", { name: "Pilih bilangan genap." }),
+  ).toBeVisible();
+  await expect(
+    recapPreview.getByText("Jawaban contoh pertama", { exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(recapPreview).toHaveCount(0);
   const download = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "Unduh Excel kelas", exact: true })
@@ -386,6 +400,26 @@ test("halaman koreksi memulihkan konflik, melindungi draft, mengekspor hasil dan
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.readFile(".local/module-verification/rekap-ui.xlsx");
   expect(wb.getWorksheet("Rekap nilai")!.getCell("G3").value).toBe(0);
+  const detailedDownload = page.waitForEvent("download");
+  await page
+    .getByRole("button", { name: "Unduh Excel lengkap", exact: true })
+    .click();
+  const detailedExcel = await detailedDownload;
+  await detailedExcel.saveAs(".local/module-verification/rekap-lengkap-ui.xlsx");
+  const detailedWb = new ExcelJS.Workbook();
+  await detailedWb.xlsx.readFile(
+    ".local/module-verification/rekap-lengkap-ui.xlsx",
+  );
+  const summarySheet = detailedWb.getWorksheet("Rekap nilai")!;
+  expect(summarySheet.getCell("J1").value).toBe("01");
+  expect(summarySheet.getCell("J2").value).toBe("B");
+  expect(summarySheet.getCell("L1").value).toBe("03");
+  expect(summarySheet.getCell("L2").value).toBe("Jawaban contoh kedua");
+  const answerSheet = detailedWb.getWorksheet("Jawaban per soal")!;
+  expect(answerSheet.getCell("D2").value).toBe(1);
+  expect(answerSheet.getCell("G2").value).toBe("B. 3");
+  expect(answerSheet.getCell("D3").value).toBe(2);
+  expect(answerSheet.getCell("G3").value).toBe("Jawaban contoh pertama");
   const pdfDownload = page.waitForEvent("download");
   await page
     .getByRole("button", {

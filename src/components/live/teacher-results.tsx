@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { TeacherModuleShell } from "./teacher-module-shell";
 import { TeacherSelect } from "./teacher-select";
@@ -13,12 +14,21 @@ import type { ManagedSession } from "./teacher-sessions";
 import type { SessionReport, ResultRow } from "@/lib/teacher-types";
 import {
   buildResultsWorkbook,
+  buildDetailedResultsWorkbook,
   buildStudentPdf,
+  formatQuestionAnswer,
+  getQuestionScore,
   saveBytes,
 } from "@/lib/teacher-files";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableHeader,
@@ -29,6 +39,7 @@ import {
 } from "@/components/ui/table";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { AppDialog } from "./app-dialog";
 async function mediaForPdf(id: string) {
   const response = await fetch("/api/media/" + id, {
     credentials: "same-origin",
@@ -59,6 +70,8 @@ function SessionResults({ sessionId }: { sessionId: string }) {
   const [query, setQuery] = useState(""),
     [filter, setFilter] = useState("all"),
     [busy, setBusy] = useState(false),
+    [previewOpen, setPreviewOpen] = useState(false),
+    [previewStudentId, setPreviewStudentId] = useState(""),
     [error, setError] = useState("");
   async function exportFile(work: () => Promise<void>) {
     setBusy(true);
@@ -88,6 +101,8 @@ function SessionResults({ sessionId }: { sessionId: string }) {
     );
   }
   const data = report.data;
+  const previewStudent =
+    data?.results.find((r) => r.id === previewStudentId) ?? null;
   const rows =
     data?.results.filter(
       (r) =>
@@ -159,6 +174,31 @@ function SessionResults({ sessionId }: { sessionId: string }) {
             }
           >
             Unduh Excel kelas
+          </Button>
+          <Button
+            variant="outline"
+            disabled={!data || data.results.length === 0}
+            onClick={() => {
+              setPreviewStudentId(data!.results[0]?.id ?? "");
+              setPreviewOpen(true);
+            }}
+          >
+            Pratinjau rekap lengkap
+          </Button>
+          <Button
+            variant="outline"
+            disabled={busy || !data}
+            onClick={() =>
+              void exportFile(async () =>
+                saveBytes(
+                  `rekap-lengkap-${data!.session.code}.xlsx`,
+                  await buildDetailedResultsWorkbook(data!),
+                  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                ),
+              )
+            }
+          >
+            Unduh Excel lengkap
           </Button>
           <Button variant="outline" disabled={busy} onClick={report.reload}>
             Perbarui rekap
@@ -250,6 +290,185 @@ function SessionResults({ sessionId }: { sessionId: string }) {
           </Table>
         )}
       </CardContent>
+      {previewOpen && data && (
+        <AppDialog
+          title={`Pratinjau rekap lengkap · ${data.session.title}`}
+          onClose={() => setPreviewOpen(false)}
+          className="sm:max-w-5xl"
+          bodyClassName="space-y-4"
+        >
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Card size="sm">
+              <CardContent className="space-y-1 py-3">
+                <p className="text-xs font-medium text-muted">Kelas</p>
+                <p className="font-semibold">{data.session.classroom}</p>
+                <p className="text-sm text-muted">{data.session.subject}</p>
+              </CardContent>
+            </Card>
+            <Card size="sm">
+              <CardContent className="space-y-1 py-3">
+                <p className="text-xs font-medium text-muted">Jumlah soal</p>
+                <p className="text-xl font-semibold">{data.questions.length}</p>
+              </CardContent>
+            </Card>
+            <Card size="sm">
+              <CardContent className="space-y-1 py-3">
+                <p className="text-xs font-medium text-muted">Peserta</p>
+                <p className="text-xl font-semibold">{data.results.length}</p>
+              </CardContent>
+            </Card>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="recap-preview-student">
+              Pilih siswa untuk melihat jawaban
+            </Label>
+            <TeacherSelect
+              id="recap-preview-student"
+              aria-label="Pilih siswa untuk pratinjau rekap"
+              value={previewStudent?.id ?? ""}
+              onValueChange={setPreviewStudentId}
+              options={data.results.map((student) => ({
+                value: student.id,
+                label: `${student.code} · ${student.name}`,
+              }))}
+            />
+          </div>
+          {previewStudent ? (
+            <>
+              <Card className="bg-paper/70">
+                <CardContent className="flex flex-wrap items-center justify-between gap-4 py-4">
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted">Peserta</p>
+                    <p className="font-semibold">
+                      {previewStudent.code} · {previewStudent.name}
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-xs font-medium text-muted">
+                      Nilai akhir
+                    </p>
+                    <p className="text-xl font-bold">
+                      {previewStudent.value ?? "—"}
+                      <span className="text-sm font-normal text-muted">
+                        {" "}
+                        / 100
+                      </span>
+                    </p>
+                  </div>
+                  <Badge
+                    variant={
+                      !previewStudent.submitted_at
+                        ? "neutral"
+                        : previewStudent.pending
+                          ? "warning"
+                          : "success"
+                    }
+                  >
+                    {!previewStudent.submitted_at
+                      ? "Belum mengumpulkan"
+                      : previewStudent.pending
+                        ? `${previewStudent.pending} soal belum dinilai`
+                        : "Koreksi lengkap"}
+                  </Badge>
+                </CardContent>
+              </Card>
+              <div className="space-y-3">
+                {data.questions.map((question) => {
+                  const answer = formatQuestionAnswer(
+                    question,
+                    previewStudent.answers[question.id],
+                  );
+                  const score = getQuestionScore(
+                    data,
+                    previewStudent,
+                    question,
+                  );
+                  const pending =
+                    !!previewStudent.submitted_at &&
+                    question.type !== "Pilihan ganda" &&
+                    score === null;
+                  return (
+                    <Card key={question.id} size="sm" className="gap-0">
+                      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b bg-ui-muted/40 py-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="outline">
+                            Soal {String(question.number).padStart(2, "0")}
+                          </Badge>
+                          <Badge variant="neutral">{question.type}</Badge>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Badge
+                            variant={
+                              !previewStudent.submitted_at
+                                ? "neutral"
+                                : pending
+                                  ? "warning"
+                                  : "success"
+                            }
+                          >
+                            {!previewStudent.submitted_at
+                              ? "Belum mengumpulkan"
+                              : pending
+                                ? "Belum dinilai"
+                                : question.type === "Pilihan ganda"
+                                  ? "Otomatis"
+                                  : "Dinilai"}
+                          </Badge>
+                          <span className="text-sm font-semibold tabular-nums">
+                            {score === null ? "—" : score} /{" "}
+                            {question.maxScore}
+                          </span>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="space-y-4 py-4">
+                        <h3 className="whitespace-pre-wrap text-base font-semibold leading-relaxed">
+                          {question.prompt}
+                        </h3>
+                        {question.media.length > 0 && (
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            {question.media.map((media) => (
+                              <figure
+                                key={media.id}
+                                className="overflow-hidden rounded-xl border bg-background p-2"
+                              >
+                                <Image
+                                  src={`/api/media/${media.id}`}
+                                  alt={media.alt}
+                                  width={800}
+                                  height={500}
+                                  unoptimized
+                                  className="max-h-72 w-full rounded-lg object-contain"
+                                />
+                                {media.alt && (
+                                  <figcaption className="px-2 pt-2 text-xs text-muted">
+                                    {media.alt}
+                                  </figcaption>
+                                )}
+                              </figure>
+                            ))}
+                          </div>
+                        )}
+                        <div className="rounded-xl border bg-paper/60 p-4">
+                          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">
+                            Jawaban siswa
+                          </p>
+                          <p
+                            className={`whitespace-pre-wrap break-words leading-relaxed ${answer === "Kosong" ? "italic text-muted" : ""}`}
+                          >
+                            {answer}
+                          </p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <p role="status">Belum ada data siswa untuk ditampilkan.</p>
+          )}
+        </AppDialog>
+      )}
     </Card>
   );
 }

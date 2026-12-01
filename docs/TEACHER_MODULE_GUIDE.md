@@ -34,7 +34,7 @@ Navigasi keluar saat draft berubah meminta konfirmasi; penutupan tab memakai per
 
 Rekap memisahkan poin PG dan manual. Nilai akhir dihitung `(poin diperoleh / poin maksimum) × 100`, hanya setelah dikumpulkan dan koreksi lengkap. Nilai nol berbeda dari belum tersedia.
 
-Unduh Excel kelas atau PDF individual dari **Hasil & laporan**. PDF memuat jawaban, kunci/rubrik, skor, catatan, gambar, dan riwayat percobaan. Laporan guru dapat berisi kunci; bagikan sesuai kebutuhan.
+Di **Hasil & laporan**, **Unduh Excel kelas** tetap menyediakan ringkasan nilai seperti sebelumnya. Untuk melihat jawaban per soal, gunakan **Pratinjau rekap lengkap** untuk memilih siswa dan memeriksa nomor soal, pertanyaan, gambar soal (jika ada), jawaban, serta skor; tampilan memakai kartu agar soal dan gambar mudah dibaca. **Unduh Excel lengkap** menambahkan lembar **Jawaban per soal** berisi detail setiap siswa dan soal. PDF individual memuat jawaban, kunci/rubrik, skor, catatan, gambar, dan riwayat percobaan. Laporan guru dapat berisi kunci; bagikan sesuai kebutuhan.
 
 Untuk remedial, tutup sesi sumber dan selesaikan koreksi peserta terpilih. Pilih **Buat remedial**, peserta, serta durasi. Peserta menerima PIN baru. Riwayat nilai sebelumnya tetap tersedia; sesi sumber yang memiliki sesi turunan tidak boleh dihapus.
 

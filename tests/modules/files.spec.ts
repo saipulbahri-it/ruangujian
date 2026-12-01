@@ -6,6 +6,7 @@ import {
   readStudentWorkbook,
   validateStudentImport,
   buildResultsWorkbook,
+  buildDetailedResultsWorkbook,
   buildStudentPdf,
 } from "../../src/lib/teacher-files";
 import type { SessionReport } from "../../src/lib/teacher-types";
@@ -134,11 +135,76 @@ test("rekap Excel membedakan nol, nilai lengkap, dan belum dinilai", async () =>
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(bytes.buffer as ArrayBuffer);
   const sheet = wb.getWorksheet("Rekap nilai")!;
+  expect(sheet.columnCount).toBe(9);
   expect(sheet.getCell("A2").value).toBe("01");
   expect(sheet.getCell("G2").value).toBe(0);
   expect(sheet.getCell("G3").value).toBe(100);
   expect(sheet.getCell("G4").value).toBe(null);
   expect(sheet.getCell("H4").value).toBe(1);
+});
+
+test("Excel rekap lengkap mencantumkan jawaban, nomor soal, skor dan catatan", async () => {
+  const bytes = await buildDetailedResultsWorkbook(report);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(bytes.buffer as ArrayBuffer);
+  const summary = wb.getWorksheet("Rekap nilai")!;
+  expect(summary.getCell("J1").value).toBe("01");
+  expect(summary.getCell("J2").value).toContain("Belajar bersama");
+  const details = wb.getWorksheet("Jawaban per soal")!;
+  expect(details.getCell("D1").value).toBe("No. Soal");
+  expect(details.getCell("G1").value).toBe("Jawaban siswa");
+  expect(details.getCell("D2").value).toBe(1);
+  expect(details.getCell("G2").value).toContain("Belajar bersama");
+  expect(details.getCell("I2").value).toBe(0);
+  expect(details.getCell("K2").value).toBe("Jawaban perlu diperbaiki.");
+  expect(details.getCell("G4").value).toBe("Kosong");
+  expect(details.getCell("I4").value).toBeNull();
+});
+
+test("Excel lengkap membuat kolom jawaban dengan nomor soal berformat dua digit", async () => {
+  const questions = Array.from({ length: 40 }, (_, index) => ({
+    ...report.questions[0],
+    id: `question-${index + 1}`,
+    number: index + 1,
+    ...(index === 0
+      ? {
+          type: "Pilihan ganda" as const,
+          options: ["Opsi A", "Opsi B", "Opsi C", "Opsi D"],
+          maxScore: 1,
+        }
+      : {}),
+  }));
+  const answers = Object.fromEntries(
+    questions.map((question, index) => [
+      question.id,
+      index === 0 ? "1" : `Jawaban ${String(index + 1).padStart(2, "0")}`,
+    ]),
+  );
+  const workbookReport: SessionReport = {
+    ...report,
+    questions,
+    answerKey: Object.fromEntries(
+      questions.map((question, index) => [
+        question.id,
+        index === 0
+          ? { correctIndex: 1 }
+          : { rubric: "Jawaban jelas." },
+      ]),
+    ),
+    results: [{ ...report.results[0], answers }],
+  };
+  const bytes = await buildDetailedResultsWorkbook(workbookReport);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(bytes.buffer as ArrayBuffer);
+  const summary = wb.getWorksheet("Rekap nilai")!;
+  expect(summary.getCell(1, 10).value).toBe("01");
+  expect(summary.getCell(1, 49).value).toBe("40");
+  expect(summary.getCell(2, 10).value).toBe("B");
+  expect(summary.getCell(2, 11).value).toBe("Jawaban 02");
+  expect(summary.getCell(2, 49).value).toBe("Jawaban 40");
+  expect(summary.getColumn(10).width).toBe(8);
+  expect(summary.getColumn(11).width).toBe(12);
+  expect(summary.getColumn(11).alignment?.wrapText).toBe(true);
 });
 
 test("PDF A4 individual memuat Unicode, jawaban panjang, nilai nol dan halaman lanjutan", async () => {
