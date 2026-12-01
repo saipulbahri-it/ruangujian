@@ -11,7 +11,7 @@ export function TeacherModuleSkeleton({
   return (
     <section
       aria-busy="true"
-      className="min-w-0 space-y-6"
+      className="min-w-0 space-y-4"
       data-teacher-module-skeleton
     >
       <p role="status" className="sr-only">
@@ -26,7 +26,7 @@ export function TeacherModuleSkeleton({
       )}
       <div
         aria-hidden="true"
-        className="space-y-4 rounded-2xl border border-border bg-white p-4 sm:p-6"
+        className="space-y-3 rounded-xl border border-border bg-white p-3 sm:p-4"
       >
         <Skeleton className="h-8 w-3/4 max-w-sm" />
         {Array.from({ length: variant === "summary" ? 2 : 5 }, (_, n) => (
@@ -73,7 +73,7 @@ export function TeacherAuthSkeleton() {
         Memeriksa sesi guru…
       </p>
       <div aria-hidden="true">
-        <header className="bg-white px-4 py-5 sm:px-8">
+        <header className="bg-white px-4 py-2 sm:px-6">
           <div className="mx-auto max-w-7xl space-y-6">
             <Skeleton className="h-10 w-44" />
             <div className="flex flex-wrap gap-3">

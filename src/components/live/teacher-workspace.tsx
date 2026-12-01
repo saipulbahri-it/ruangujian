@@ -215,11 +215,11 @@ export function TeacherWorkspace({
       <main
         id="konten"
         tabIndex={-1}
-        className="mx-auto max-w-7xl space-y-6 px-4 py-7 sm:px-8 sm:py-9"
+        className="mx-auto max-w-7xl space-y-4 px-4 py-4 sm:px-6 sm:py-5"
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Ruang guru</h1>
+            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Ruang guru</h1>
             <p className="mt-2 text-sm font-medium">{teacherName}</p>
             <p className="mt-1 text-sm text-muted-foreground">
               Kelas IV-A · SDN 53 Banda Aceh
@@ -240,7 +240,7 @@ export function TeacherWorkspace({
         {sessions.length > 0 ? (
           <>
             <Card className="gap-0">
-              <CardContent className="flex flex-wrap items-end justify-between gap-4 py-5">
+              <CardContent className="flex flex-wrap items-end justify-between gap-3 py-3">
                 <div className="w-full min-w-0 max-w-xl">
                   <label
                     htmlFor="select-live-session"
@@ -270,7 +270,7 @@ export function TeacherWorkspace({
                 </div>
               </CardContent>
             </Card>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
               {[
                 { label: "Peserta", value: counts.total, icon: Users },
                 { label: "Mengerjakan", value: counts.working, icon: Clock3 },
@@ -295,7 +295,7 @@ export function TeacherWorkspace({
                       aria-hidden="true"
                     />
                   </CardHeader>
-                  <CardContent className="text-3xl font-semibold tabular-nums">
+                  <CardContent className="text-2xl font-semibold tabular-nums">
                     {rows ? s.value : "—"}
                     {s.label === "Belum mengumpulkan" && rows && (
                       <p className="mt-2 text-xs font-normal text-muted-foreground">
@@ -312,7 +312,7 @@ export function TeacherWorkspace({
           value={sessions.length ? tab : "packages"}
           onValueChange={(value) => setTab(String(value))}
         >
-          <TabsList className="mb-4 grid h-auto w-full grid-cols-3 sm:w-fit">
+          <TabsList className="mb-2 grid h-auto w-full grid-cols-3 sm:w-fit">
             <TabsTrigger
               value="participants"
               className="min-h-11 whitespace-normal px-3"
