@@ -103,9 +103,11 @@ export function Modal({
         if (event.key !== "Tab") return;
         const controls = Array.from(
           event.currentTarget.querySelectorAll<HTMLElement>(
-            "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]",
+            "button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, a[href], [tabindex]",
           ),
-        ).filter((element) => element.getClientRects().length > 0);
+        ).filter(
+          (element) => element.tabIndex >= 0 && element.getClientRects().length > 0,
+        );
         const first = controls[0];
         const last = controls[controls.length - 1];
         if (event.shiftKey && document.activeElement === first) {
