@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { downloadFile, liveApi as requestApi } from "@/lib/live-api";
+import { requestAbort } from "@/lib/request-abort";
 import type {
   LiveExam,
   LiveSession,
@@ -41,15 +42,11 @@ export function TeacherRoom() {
       data?: unknown,
       signal?: AbortSignal,
       method?: "GET" | "POST" | "DELETE",
-    ) =>
-      requestApi<T>(
-        path,
-        data,
-        signal
-          ? AbortSignal.any([signal, requestController.current.signal])
-          : requestController.current.signal,
-        method,
-      ),
+    ) => {
+      const pending = requestAbort([signal, requestController.current.signal]);
+      return requestApi<T>(path, data, pending.signal, method)
+        .finally(pending.dispose);
+    },
     [],
   );
   const dialogReturn = useRef<HTMLElement | null>(null);

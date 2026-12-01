@@ -1,4 +1,5 @@
 import type { LiveAttempt } from "./live-types";
+import { requestAbort } from "./request-abort";
 
 export type StudentDraft = {
   answers: Record<string, string>;
@@ -188,18 +189,23 @@ export async function copyStudentMedia(attempt: LiveAttempt) {
   for (const id of ids) {
     // Exact authorized URL only; no generic API/SW cache or replay queue.
     const url = studentMediaUrl(id);
-    const response = await fetch(url, {
-      credentials: "same-origin", cache: "no-store", redirect: "error",
-      signal: AbortSignal.timeout(25_000),
-    });
-    const mime = response.headers.get("Content-Type")?.split(";")[0] ?? "";
-    if (!response.ok || !/^image\/(png|jpeg|webp|gif|avif)$/.test(mime))
-      throw new Error("Media belum lengkap atau akses media ditolak.");
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    total += bytes.length;
-    if (!bytes.length || total > 30 * 1024 * 1024)
-      throw new Error("Media terlalu besar untuk salinan offline (maksimal 30 MB).");
-    media[url] = { mime, base64: encode(bytes) };
+    const request = requestAbort([], 25_000);
+    try {
+      const response = await fetch(url, {
+        credentials: "same-origin", cache: "no-store", redirect: "error",
+        signal: request.signal,
+      });
+      const mime = response.headers.get("Content-Type")?.split(";")[0] ?? "";
+      if (!response.ok || !/^image\/(png|jpeg|webp|gif|avif)$/.test(mime))
+        throw new Error("Media belum lengkap atau akses media ditolak.");
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      total += bytes.length;
+      if (!bytes.length || total > 30 * 1024 * 1024)
+        throw new Error("Media terlalu besar untuk salinan offline (maksimal 30 MB).");
+      media[url] = { mime, base64: encode(bytes) };
+    } finally {
+      request.dispose();
+    }
   }
   return media;
 }

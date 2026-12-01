@@ -1,4 +1,5 @@
 "use client";
+import { requestAbort } from "./request-abort";
 // A session boundary cancels all old teacher work, including mutations whose
 // response arrives after a logout/login. No credentials or profile live here.
 let teacherGeneration = 0;
@@ -38,11 +39,7 @@ export async function liveApi<T>(
     );
   const generation = teacherGeneration;
   const sessionSignal = protectedTeacher ? teacherAbort.signal : undefined;
-  const requestSignal = AbortSignal.any(
-    [signal, sessionSignal, AbortSignal.timeout(25000)].filter(
-      (s): s is AbortSignal => !!s,
-    ),
-  );
+  const request = requestAbort([signal, sessionSignal], 25000);
   const assertCurrent = () => {
     if (
       signal?.aborted ||
@@ -50,43 +47,47 @@ export async function liveApi<T>(
     )
       throw new DOMException("Permintaan sesi lama dibatalkan.", "AbortError");
   };
-  const response = await fetch(`/api${path}`, {
-    method: method ?? (data === undefined ? "GET" : "POST"),
-    credentials: "same-origin",
-    cache: "no-store",
-    signal: requestSignal,
-    headers: data === undefined ? {} : { "Content-Type": "application/json" },
-    body: data === undefined ? undefined : JSON.stringify(data),
-  }).catch(() => {
-    assertCurrent();
-    throw new LiveApiError(
-      503,
-      "NETWORK_ERROR",
-      "Koneksi ke server terputus atau melewati batas waktu. Jawaban lokal tetap dipertahankan; periksa koneksi lalu coba lagi.",
-    );
-  });
-  assertCurrent();
-  // Even an empty/HTML 401 is authoritative. 403 is a resource error only.
-  if (protectedTeacher && response.status === 401) teacherUnauthorized?.();
-  let result;
   try {
-    result = await response.json();
-  } catch {
-    throw new LiveApiError(
-      response.status,
-      "INVALID_RESPONSE",
-      "Server belum mengirim data yang dapat dibaca. Coba lagi.",
-    );
+    const response = await fetch(`/api${path}`, {
+      method: method ?? (data === undefined ? "GET" : "POST"),
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: request.signal,
+      headers: data === undefined ? {} : { "Content-Type": "application/json" },
+      body: data === undefined ? undefined : JSON.stringify(data),
+    }).catch(() => {
+      assertCurrent();
+      throw new LiveApiError(
+        503,
+        "NETWORK_ERROR",
+        "Koneksi ke server terputus atau melewati batas waktu. Jawaban lokal tetap dipertahankan; periksa koneksi lalu coba lagi.",
+      );
+    });
+    assertCurrent();
+    // Even an empty/HTML 401 is authoritative. 403 is a resource error only.
+    if (protectedTeacher && response.status === 401) teacherUnauthorized?.();
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new LiveApiError(
+        response.status,
+        "INVALID_RESPONSE",
+        "Server belum mengirim data yang dapat dibaca. Coba lagi.",
+      );
+    }
+    assertCurrent();
+    if (!response.ok)
+      throw new LiveApiError(
+        response.status,
+        result?.error?.code ?? "SERVER_ERROR",
+        result?.error?.message ?? "Permintaan belum berhasil.",
+        result?.error?.detail,
+      );
+    return result as T;
+  } finally {
+    request.dispose();
   }
-  assertCurrent();
-  if (!response.ok)
-    throw new LiveApiError(
-      response.status,
-      result?.error?.code ?? "SERVER_ERROR",
-      result?.error?.message ?? "Permintaan belum berhasil.",
-      result?.error?.detail,
-    );
-  return result as T;
 }
 export function downloadFile(
   filename: string,

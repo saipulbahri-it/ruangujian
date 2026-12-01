@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { buildInfo, deploymentEnvironment } from "@/lib/build-info";
 import { usePathname } from "next/navigation";
+import { requestAbort } from "@/lib/request-abort";
 
 type BackendRelease = {
   apiVersion?: string;
@@ -31,12 +32,13 @@ export function BuildInformation() {
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
+    const pending = requestAbort([controller.signal], 8000);
     setBackendStatus("Memeriksa…");
     try {
       const response = await fetch("/api/health", {
         cache: "no-store",
         credentials: "omit",
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]),
+        signal: pending.signal,
       });
       const data = await response.json();
       if (!response.ok || data.ok !== true) throw new Error();
@@ -71,6 +73,8 @@ export function BuildInformation() {
         setBackend(null);
         setBackendStatus("Tidak dapat diperiksa; coba lagi saat online.");
       }
+    } finally {
+      pending.dispose();
     }
   }
 

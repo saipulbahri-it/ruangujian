@@ -23,6 +23,8 @@
     "test:pwa:unit": "node --test tests/pwa/*.test.mjs",
     "test:offline:unit": "tsx --test tests/offline/student-offline.unit.ts",
     "test:access-cards": "tsx --test tests/access-cards/*.test.ts",
+    "test:browser-compat:unit": "tsx --test tests/browser-compat/*.test.ts",
+    "test:safari": "playwright test --config playwright.safari.config.ts",
     "test:live": "playwright test --config playwright.live.config.ts",
     "test:teacher": "playwright test --config playwright.teacher.config.ts",
     "test:modules": "playwright test --config playwright.modules.config.ts",

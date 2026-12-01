@@ -18,10 +18,16 @@ before(async () => {
   const compiled = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
   }).outputText;
+  const abortSource = await readFile(new URL("../../src/lib/request-abort.ts", import.meta.url), "utf8");
+  const abortCompiled = ts.transpileModule(abortSource, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+  }).outputText;
   server = createServer((request, response) => {
     requests.push(request.url ?? "");
     if (request.url === "/module.js") {
       response.writeHead(200, { "Content-Type": "application/javascript" }).end(compiled);
+    } else if (request.url === "/request-abort") {
+      response.writeHead(200, { "Content-Type": "application/javascript" }).end(abortCompiled);
     } else if (/^\/api\/media\/synthetic-(one|two)$/.test(request.url ?? "")) {
       response.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "no-store" })
         .end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=", "base64"));
@@ -136,6 +142,8 @@ test("wrong code leaves encrypted draft intact; logout epoch prevents stale-tab 
 
 test("media copied only from exact participant URLs; readiness requires complete media", async () => {
   const result = await isolated(async (path) => {
+    Object.defineProperty(AbortSignal, "timeout", { value: undefined, configurable: true });
+    Object.defineProperty(AbortSignal, "any", { value: undefined, configurable: true });
     const m = await import(path) as Module;
     const calls: { url: string; credentials?: string; cache?: string; redirect?: string }[] = [];
     const original = window.fetch;

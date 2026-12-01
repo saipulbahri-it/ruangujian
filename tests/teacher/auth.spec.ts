@@ -156,12 +156,10 @@ for (const mode of [
     page,
   }) => {
     let failed = true;
+    const timeoutGate = latch();
     if (mode === "timeout")
-      await page.addInitScript(() => {
-        const original = AbortSignal.timeout.bind(AbortSignal);
-        AbortSignal.timeout = (ms) => original(ms === 25000 ? 100 : ms);
-      });
-    await api(page, {
+      await page.clock.install();
+    const requests = await api(page, {
       "/teacher/me": async (route) => {
         if (!failed) return route.fulfill({ json: profile });
         if (mode === "server")
@@ -174,12 +172,16 @@ for (const mode of [
             body: "<html>not json</html>",
           });
         if (mode === "network") return route.abort("failed");
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await timeoutGate.promise;
         await route.fulfill({ json: profile }).catch(() => {});
       },
     });
     await watchLogin(page);
     await page.goto("/guru/hasil");
+    if (mode === "timeout") {
+      await expect.poll(() => requests.includes("/teacher/me")).toBe(true);
+      await page.clock.fastForward(25001);
+    }
     await expect(
       page.getByRole("heading", { name: "Tidak dapat memeriksa sesi guru" }),
     ).toBeVisible();
@@ -191,6 +193,7 @@ for (const mode of [
             .loginEnteredDOM,
       ),
     ).toBe(false);
+    timeoutGate.release();
     failed = false;
     await page.getByRole("button", { name: "Coba lagi", exact: true }).click();
     await expect(
